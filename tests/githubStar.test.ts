@@ -1,5 +1,21 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/* brand config's showGithubStar, switchable per test: on for upstream's
+   behaviour, off as this fork ships it */
+const flags = vi.hoisted(() => ({ star: true }))
+vi.mock('../shared/brand.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../shared/brand.ts')>()
+  return {
+    ...actual,
+    brand: {
+      ...actual.brand,
+      get showGithubStar() {
+        return flags.star
+      },
+    },
+  }
+})
 import { STAR_SNOOZE_MS, finishStarPrompt, noteActiveDay, snoozeStarPrompt, starPromptDue } from '../src/lib/githubStar'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -10,7 +26,16 @@ function useOnDays(count: number) {
 }
 
 describe('GitHub star ask', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    flags.star = true
+  })
+
+  it('never asks when brand config turns the card off', () => {
+    flags.star = false
+    useOnDays(3)
+    expect(starPromptDue(start + 400 * DAY)).toBe(false)
+  })
 
   it('waits for three distinct days of use', () => {
     noteActiveDay(start)

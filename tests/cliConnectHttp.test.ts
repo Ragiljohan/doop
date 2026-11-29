@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { Client, startServer, type Server } from './harness.ts'
+import { brand } from '../shared/brand.ts'
 
 /* The doop CLI's browser sign-in (server/cliConnect.ts) against the real server: the signed-in
    approval, and the one-time trade of the code and its verifier for an agent key. */
@@ -60,7 +61,7 @@ describe('cli connect', () => {
 
     /* the key is an ordinary agent key, named after the machine */
     const listed = (await (await owner.get('/api/agent-keys')).json()) as { name: string }[]
-    expect(listed.map((entry) => entry.name)).toContain('doop CLI on test machine')
+    expect(listed.map((entry) => entry.name)).toContain(`${brand.name} CLI on test machine`)
     const mcp = await post(
       '/mcp',
       { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_profile', arguments: {} } },

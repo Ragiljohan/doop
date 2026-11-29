@@ -1,5 +1,22 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { brand } from '../shared/brand.ts'
+
+/* brand config's showNativeApps, switchable per test: on for upstream's
+   behaviour, off as this fork ships it */
+const flags = vi.hoisted(() => ({ nativeApps: true }))
+vi.mock('../shared/brand.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../shared/brand.ts')>()
+  return {
+    ...actual,
+    brand: {
+      ...actual.brand,
+      get showNativeApps() {
+        return flags.nativeApps
+      },
+    },
+  }
+})
 import {
   APP_STORE_URL,
   IOS_PROMPT_SNOOZE_MS,
@@ -32,6 +49,7 @@ const UA = {
 describe('nativeAppPlatform', () => {
   afterEach(() => {
     delete (globalThis as { __DOOP_DESKTOP__?: unknown }).__DOOP_DESKTOP__
+    flags.nativeApps = true
   })
 
   it('names the desktop platform from the user agent', () => {
@@ -54,9 +72,16 @@ describe('nativeAppPlatform', () => {
 
   it('links each platform to its download', () => {
     expect(nativeAppUrl('ios')).toBe(APP_STORE_URL)
-    expect(nativeAppUrl('macos')).toBe('https://doop.design/download/mac')
-    expect(nativeAppUrl('windows')).toBe('https://doop.design/download/windows')
-    expect(nativeAppUrl('linux')).toBe('https://doop.design/download/linux')
+    expect(nativeAppUrl('macos')).toBe(`${brand.publicUrl}/download/mac`)
+    expect(nativeAppUrl('windows')).toBe(`${brand.publicUrl}/download/windows`)
+    expect(nativeAppUrl('linux')).toBe(`${brand.publicUrl}/download/linux`)
+  })
+
+  it('suggests no app anywhere when brand config turns them off', () => {
+    flags.nativeApps = false
+    expect(nativeAppPlatform({ userAgent: UA.mac, maxTouchPoints: 0 })).toBeNull()
+    expect(nativeAppPlatform({ userAgent: UA.windows })).toBeNull()
+    expect(nativeAppPlatform({ userAgent: UA.iphone, maxTouchPoints: 5 })).toBeNull()
   })
 })
 

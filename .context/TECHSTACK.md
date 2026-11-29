@@ -1712,10 +1712,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   from the generated NOTICE). There is no in-app docs site: the account menu has no Help & docs,
   the editor's Help menu has no Docs, and Contact support (the rail's help button and the Help
   menu) shows only in a build with PostHog's key (`src/lib/supportChat.ts`). `showGithubStar: false`
-  keeps Home's GitHub star card away (it would point at `links.source`, never upstream). The
+  keeps Home's GitHub star card away (it would point at `links.source`, never upstream). `showNativeApps:
+false` drops every suggestion of the upstream desktop and iOS apps (the rail card, the iPhone sheet,
+  and the Smart App Banner on canvas links, client and server; `nativeAppPlatform`). The
   Enterprise and priority-support links mail `supportEmail` and are hidden while it is empty
   (`ENTERPRISE_CONTACT` / `PRIORITY_SUPPORT` in `shared/billing.ts`). `brand:check` lets the agent
-  API's `Doop-Frame` header through as wire protocol.
+  API's `Doop-Frame` header through as wire protocol. Not rebranded: the `doop` CLI (`cli/`, built
+  into the gitignored `public/cli`), the VS Code extension, desktop, iOS and the other extensions.
 
 - MCP OAuth (better-auth `mcp()` plugin): 1h access tokens, 30-day refresh tokens
   (`MCP_REFRESH_TOKEN_TTL_S` in `server/mcpTokens.ts`; a refresh issues a new refresh token in a

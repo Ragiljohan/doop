@@ -13,8 +13,9 @@ import { ROOT, isBrandModule, servedFiles } from './brand-lib.mjs'
  *   doop-rail, doop-fonts, doop:, X-Doop-*, the agent API's Doop-Frame header,
  *   the role id "doop", DOOP_* env names.
  * LICENSE, CHANGELOG, copyright lines and NOTICE are not served surfaces.
- * desktop/, ios/, chrome-extension/, claude-extension/, chatgpt-plugin/
- * and cursor-plugin/ are not rebranded.
+ * desktop/, ios/, chrome-extension/, claude-extension/, chatgpt-plugin/,
+ * cursor-plugin/, vscode-extension/ and the doop CLI (cli/, built into the
+ * gitignored public/cli) are not rebranded.
  */
 
 const PROTOCOL = [

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { findBrowserPath } from '../server/screenshot.ts'
 import { Client, startServer, type Server } from './harness.ts'
+import { brand } from '../shared/brand.ts'
 
 /*
  * The doop CLI as an agent runs it: built to public/cli, signed in with an agent key, working
@@ -121,7 +122,7 @@ describe('the doop CLI', () => {
   const cliKeys = async () =>
     ((await (await owner.get('/api/agent-keys')).json()) as { name: string }[])
       .map((entry) => entry.name)
-      .filter((name) => name.startsWith('doop CLI on '))
+      .filter((name) => name.startsWith(`${brand.name} CLI on `))
 
   it('signs in through the browser: the person approves, the CLI is handed a key', async () => {
     const config = mkdtempSync(join(tmpdir(), 'doop-cli-browser-'))

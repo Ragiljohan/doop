@@ -22,6 +22,7 @@ import { getAccounts } from '../server/modelAccounts.ts'
 import { getImagePref } from '../server/imagePrefs.ts'
 import { _internal, generateImage, generatorFor, imageModelAvailability } from '../server/imageGen.ts'
 import sharp from 'sharp'
+import { brand } from '../shared/brand.ts'
 
 const mockedGetAccounts = vi.mocked(getAccounts)
 const mockedGetImagePref = vi.mocked(getImagePref)
@@ -133,7 +134,7 @@ describe('who pays', () => {
   it('explains what to connect when nothing can pay', async () => {
     mockedGetAccounts.mockResolvedValue([])
     await expect(generateImage('u1', { prompt: 'x' })).rejects.toThrow(
-      /connect a ChatGPT subscription, an OpenAI API key or a Gemini API key in Settings → Doop Agent/,
+      `connect a ChatGPT subscription, an OpenAI API key or a Gemini API key in Settings → ${brand.name} Agent`,
     )
   })
 
@@ -159,7 +160,7 @@ describe('who pays', () => {
       { enabled: true, userId: 'u1', kind: 'anthropic-key', apiKey: 'sk-ant', connectedAt: 2 },
     ])
     await expect(generateImage('u1', { prompt: 'x' })).rejects.toThrow(
-      /ChatGPT connection is switched off\. Switch it on in Settings → Doop Agent/,
+      `ChatGPT connection is switched off. Switch it on in Settings → ${brand.name} Agent`,
     )
   })
 

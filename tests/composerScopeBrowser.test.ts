@@ -4,13 +4,14 @@ import { findBrowserPath } from '../server/screenshot'
 import type { AgentTask } from '../shared/types'
 import { pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage } from './canvasPageFixture'
+import { brand } from '../shared/brand.ts'
 
 const HERO = `<!doctype html><html><head><style>
   body { margin: 0; font-family: sans-serif }
   h1 { position: absolute; left: 40px; top: 40px; width: 220px; height: 40px; margin: 0 }
 </style></head><body><h1>You're in.</h1></body></html>`
 
-const FIELD = 'textarea[aria-label="Ask the Doop Agent"]'
+const FIELD = `textarea[aria-label="Ask the ${brand.name} Agent"]`
 const CHAT = 'section[aria-label="Chat with the agents"]'
 
 /** prompts sent from the composer, enough to make the chat scroll */

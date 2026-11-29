@@ -88,7 +88,9 @@ export function servedFiles() {
     .filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory())
     .flatMap((dir) => walk(dir))
   files.push(path.join(ROOT, 'index.html'), path.join(ROOT, 'vite.config.ts'))
-  return files.filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile())
+  /* public/cli is the build of cli/ (gitignored), which is not rebranded */
+  const cliBuild = path.join(ROOT, 'public', 'cli') + path.sep
+  return files.filter((file) => !file.startsWith(cliBuild) && statSync(file, { throwIfNoEntry: false })?.isFile())
 }
 
 export function isI18n(file) {

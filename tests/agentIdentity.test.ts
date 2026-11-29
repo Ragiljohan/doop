@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentTask } from '../shared/types'
 import { isAgentsTask } from '../shared/agentIdentity'
+import { brand } from '../shared/brand.ts'
 
 /* Tasks mirror into Postgres and broadcast; these tests read the log itself. */
 vi.mock('../server/db/persist.ts', () => ({
@@ -145,10 +146,10 @@ describe('feedback on an agent’s work', () => {
       const ben = claude('mcp:ben', 'Ben')
       const fb = actions.addTaskFeedback(taskOf(ben, 'Building the footer').id, 'Kevin', 'Make it darker')!
       expect(actions.pendingWorkAgents(canvasId)).toEqual([])
-      expect(actions.takeResidentFeedbackFor(canvasId, 'Doop')).toEqual([])
+      expect(actions.takeResidentFeedbackFor(canvasId, brand.name)).toEqual([])
       vi.advanceTimersByTime(actions.OWNER_FIRST_MS)
-      expect(actions.pendingWorkAgents(canvasId)).toEqual(['Doop'])
-      expect(actions.takeResidentFeedbackFor(canvasId, 'Doop').map((f) => f.id)).toEqual([fb.id])
+      expect(actions.pendingWorkAgents(canvasId)).toEqual([brand.name])
+      expect(actions.takeResidentFeedbackFor(canvasId, brand.name).map((f) => f.id)).toEqual([fb.id])
     } finally {
       vi.useRealTimers()
     }

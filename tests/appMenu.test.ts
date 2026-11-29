@@ -101,7 +101,7 @@ describe('nativeMenus', () => {
       null,
       'shortcuts',
       null,
-      'docs',
+      /* no docs in this build: there is no /docs to open */
       'customer-support',
       'feedback',
       null,

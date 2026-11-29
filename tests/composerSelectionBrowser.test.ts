@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 import { findBrowserPath } from '../server/screenshot'
 import { pagePerTest } from './browser'
 import { Client, startServer, type Server } from './harness'
+import { brand } from '../shared/brand.ts'
 
 describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
   const pages = pagePerTest()
@@ -62,7 +63,7 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
     for (const id of selected.slice(1)) await page.click(row(id))
     await page.keyboard.up('Meta')
     await page.keyboard.press('/')
-    const composer = 'textarea[aria-label="Ask the Doop Agent"]'
+    const composer = `textarea[aria-label="Ask the ${brand.name} Agent"]`
     await page.waitForSelector(composer, { visible: true })
     await page.click(composer)
     await page.type(composer, 'Redesign these screens')

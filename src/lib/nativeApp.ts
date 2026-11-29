@@ -32,7 +32,8 @@ type NavigatorLike = { userAgent: string; platform?: string; maxTouchPoints?: nu
  *  none. iPadOS asks for desktop sites by default and calls itself a Mac,
  *  so a "Mac" with a touch screen is an iPad. */
 export function nativeAppPlatform(nav: NavigatorLike = navigator): NativeAppPlatform | null {
-  if (isDesktopShell()) return null
+  /* a white-label build has no app of its own to suggest (brand config) */
+  if (!brand.showNativeApps || isDesktopShell()) return null
   const ua = nav.userAgent
   if (/iPhone|iPad|iPod/.test(ua)) return 'ios'
   if (/Android/.test(ua)) return null
