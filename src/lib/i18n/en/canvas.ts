@@ -19,6 +19,7 @@ export const canvas = {
   viewOnly: 'View only',
   readOnlyViewBanner: 'You can only view this canvas.',
   readOnlyCommentBanner: 'You can only view and comment on this canvas.',
+  accountOptions: 'Account options',
   guestBanner: 'Sign up to comment, edit and more.',
   guestBannerSignIn: 'Sign in to comment, edit and more.',
   dismissBanner: 'Dismiss',
@@ -54,7 +55,21 @@ export const canvas = {
   linkCopied: 'Canvas link copied',
   itemsImported: { one: '{count} item imported', other: '{count} items imported' },
   importedWithFailures: '{imported} · {failed} failed',
+  framesImporting: {
+    one: 'Importing {count} frame — %%APP%% is on it',
+    other: 'Importing {count} frames — %%APP%% is on it',
+  },
   cardsQueued: { one: '{count} card queued — %%APP%% is on it', other: '{count} cards queued — %%APP%% is on it' },
+  cardsQueuedPlan: {
+    one: '{count} card queued — your desktop’s Claude is on it',
+    other: '{count} cards queued — your desktop’s Claude is on it',
+  },
+  cardsQueuedPlanOffline: {
+    one: '{count} card queued — it starts when your desktop app is back online',
+    other: '{count} cards queued — they start when your desktop app is back online',
+  },
+  cardFailed: '“{card}” failed: {reason}',
+  cardsFailed: '{count} cards failed: {reason}',
   appUpdated: '%%APP%% was updated',
   reload: 'Reload',
 
@@ -78,10 +93,10 @@ export const canvas = {
   /* side rail */
   canvasPanels: 'Canvas panels',
   inspectFrame: 'Inspect frame',
+  inspectElement: 'Element properties',
   pageSettings: 'Page settings',
   contactSupport: 'Contact support',
   youAre: 'You are “{name}” — click to change your name',
-  changeDisplayName: 'Change your display name',
   agents: 'Agents · ⌘/ to ask the %%APP%% Agent',
   agentsWorking: 'Agents · {working} working · ⌘/ to ask the %%APP%% Agent',
   comments: 'Comments',
@@ -136,9 +151,10 @@ export const canvas = {
   followAround: 'Follow {name} around the canvas',
   stopFollowing: 'Stop following {name}',
   stopFollowingEsc: 'Stop following (Esc)',
-  goWhereWorking: '{label} — click to go where it is working',
+  followAgent: '{label} — click to follow it as it works',
   online: '{online} online',
   following: 'Following',
+  followIdle: 'waiting for its next frame',
 
   /* rename yourself */
   displayNameTitle: 'Your display name',
@@ -148,7 +164,6 @@ export const canvas = {
   saveName: 'Save name',
 
   /* import: shared */
-  reviewBeforeImport: 'Review before import',
   selectAll: 'Select all',
   clear: 'Clear',
   importing: 'Importing…',
@@ -178,6 +193,23 @@ export const canvas = {
   errScreensGone: 'Those screens are no longer in the repository — re-run the scan',
   errAlreadyOnBoard: 'Everything you picked is already on the board',
   errRepoImportFailed: 'repository import failed',
+  repoGuideConnectTitle: 'Who should build this?',
+  repoGuideConnectLede:
+    'Rebuilding screens from source code needs an AI. Pick one, and this import carries on from here.',
+  repoGuidePlanTitle: 'Connect a plan, and %%APP%% builds it',
+  repoGuidePlanDescription: 'Your ChatGPT subscription, an API key, or Claude in the desktop app. Then import again.',
+  repoGuideAgentTitle: 'Use your own agent',
+  repoGuideAgentDescription: 'Claude Code, Codex, Cursor or Claude: you prompt it, and it builds the screens here.',
+  repoForAgentTitle: 'Queued for {agent}',
+  repoForAgentLede:
+    '{agent} builds these cards: it reads the repo through %%APP%% and lands each screen on this canvas.',
+  repoForAgentStepOpenLink: 'Open {agent} with the prompt filled in, and send it.',
+  repoForAgentStepPaste: 'Paste this into the agent you connected to %%APP%%.',
+  repoForAgentStepRun: 'Run this in a terminal to start {agent} on the cards.',
+  repoForAgentStepWatch: 'Screens land on this canvas as it works.',
+  repoForAgentOpen: 'Open in {agent}',
+  repoProgressWaiting: 'Waiting for your agent to take the cards…',
+  repoProgress: '{agent} took {taken} of {total} cards · {landed} landed · {failed} failed',
 
   /* import: website */
   websiteTitle: 'Import a website',
@@ -232,9 +264,9 @@ export const canvas = {
   githubForbidden: 'Repo connections are for canvas members — ask the owner for durable access.',
   githubLede:
     '%%APP%% reads the repo’s routing conventions and lists its screens for review. Nothing lands until you pick.',
-  nothingImported: 'nothing imported yet',
+  connectedRepos: 'Connected repos',
+  pickScreens: 'Pick screens to import',
   analyzing: 'Analyzing…',
-  analyze: 'Analyze',
   disconnectRepo: 'Disconnect this repository',
   pickRepo: 'Pick a repository to connect to this canvas',
   private: 'private',
@@ -246,7 +278,12 @@ export const canvas = {
   openingGithub: 'Opening GitHub…',
   connectGithub: 'Connect GitHub',
   pasteToken: 'paste a token instead',
-  repoPlaceholder: 'owner/repository',
+  dropHere: 'Drag & drop here, or',
+  chooseFile: 'choose file',
+  fileType: 'File type: {types}',
+  repoUrlLabel: 'GitHub repository URL',
+  tokenLabel: 'Access token',
+  repoPlaceholder: 'https://github.com/owner/repo',
   tokenPlaceholder: 'Fine-grained token (github_pat_…)',
   githubNoteApp: 'Access is scoped to the repos you pick and revocable on GitHub.',
   githubNoteToken: 'A fine-grained, read-only token — it never leaves the server.',

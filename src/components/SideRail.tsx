@@ -3,12 +3,11 @@ import { canEditOpenCanvas, useStore, type PanelTab } from '../lib/store'
 import { useOpenThreadCount } from '../lib/comments'
 import { navigate } from '../App'
 import { cn } from '@/lib/utils'
-import { Tooltip } from './ui/tooltip'
 import { Toolbar, ToolbarControl, ToolbarDot } from './ui/toolbar'
 import { BookOpenIcon, CommentIcon, GearIcon, HelpIcon, PulseIcon, SlidersIcon, SparkIcon } from './ui/icons'
 import { openSupportChat } from '../lib/posthog'
 import { supportChatConfigured } from '../lib/supportChat'
-import { PresenceFace } from './PeerAvatars'
+import { AccountMenu } from './DashShell'
 import { useT } from '../lib/i18n'
 
 const island = 'pointer-events-auto absolute z-[38]'
@@ -20,7 +19,7 @@ const dockedIsland = 'rounded-none bg-transparent shadow-none'
  *  button per tab of the Agents panel (agents, comments, activity, memory),
  *  each opening the panel on that tab, with a live dot while an agent works or
  *  a message waits. Open panels close from their own header. The bottom
- *  island holds Settings, Help (docs, support chat) and you. Docked, the two
+ *  island holds Settings, Help (docs, support chat) and your account menu. Docked, the two
  *  share one column at full height, the second at its foot. */
 export function SideRail({
   style,
@@ -30,8 +29,6 @@ export function SideRail({
   inspectorAvailable,
   inspectTarget = 'frame',
   onToggleInspector,
-  me,
-  onRenameSelf,
   docked = false,
   guest = false,
 }: {
@@ -45,11 +42,9 @@ export function SideRail({
   inspectorOpen: boolean
   /** the properties slot has something to show: a frame, or the page itself */
   inspectorAvailable: boolean
-  /** what the slot would open: the selected frame, or the page's settings */
-  inspectTarget?: 'frame' | 'page'
+  /** what the slot would open: the picked element, the selected frame, or the page's settings */
+  inspectTarget?: 'element' | 'frame' | 'page'
   onToggleInspector: () => void
-  me: { name: string; image?: string; color: string }
-  onRenameSelf: () => void
 }) {
   const t = useT()
   const setPanelTab = useStore((s) => s.setPanelTab)
@@ -71,7 +66,13 @@ export function SideRail({
         >
           {showInspector && (
             <ToolbarControl
-              label={inspectTarget === 'frame' ? t('canvas.inspectFrame') : t('canvas.pageSettings')}
+              label={
+                inspectTarget === 'element'
+                  ? t('canvas.inspectElement')
+                  : inspectTarget === 'frame'
+                    ? t('canvas.inspectFrame')
+                    : t('canvas.pageSettings')
+              }
               onClick={onToggleInspector}
             >
               <SlidersIcon />
@@ -91,31 +92,16 @@ export function SideRail({
             <GearIcon />
           </ToolbarControl>
         )}
-        {/* help is the support chat alone: this build has no docs to link */}
+        {/* help is the support chat alone: this build has no docs to link,
+            and Send feedback lives in the account menu below */}
         {supportChatConfigured && (
           <ToolbarControl label={t('canvas.contactSupport')} onClick={() => openSupportChat()}>
             <HelpIcon />
           </ToolbarControl>
         )}
-        {!guest && (
-          <Tooltip label={t('canvas.youAre', { name: me.name })} side="left">
-            <button
-              type="button"
-              aria-label={t('canvas.changeDisplayName')}
-              className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-faint"
-              onClick={onRenameSelf}
-            >
-              <PresenceFace
-                name={me.name}
-                image={me.image}
-                color={me.color}
-                kind="user"
-                size={26}
-                className="text-[10px] shadow-none"
-              />
-            </button>
-          </Tooltip>
-        )}
+        {/* the same account menu the dashboard rail opens, rather than
+            jumping straight into renaming */}
+        {!guest && <AccountMenu face side="left" align="end" />}
       </Toolbar>
     </>
   )

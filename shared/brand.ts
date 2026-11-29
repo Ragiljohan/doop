@@ -1,4 +1,4 @@
-import config from '../brand/brand.config.json'
+import config from '../brand/brand.config.json' with { type: 'json' }
 
 export type BrandLinks = {
   source: string
@@ -25,6 +25,9 @@ export type BrandConfig = {
    *  to offer its users the source; turning this off moves that duty
    *  elsewhere (see NOTICE). */
   showSourceLink?: boolean
+  /** Whether Home may ask a returning person to star `links.source` on
+   *  GitHub (src/components/StarCard.tsx). Absent counts as on. */
+  showGithubStar?: boolean
   links: BrandLinks
 }
 
@@ -55,6 +58,7 @@ export const brand = {
   emailFrom: file.emailFrom || `${file.senderName} <no-reply@localhost>`,
   publicHost: hostOf(file.publicUrl),
   showSourceLink: file.showSourceLink !== false && !!file.links.source,
+  showGithubStar: file.showGithubStar !== false && file.links.source.startsWith('https://github.com/'),
   mcpSlug,
   mcpName: `${mcpSlug}-canvas`,
 }

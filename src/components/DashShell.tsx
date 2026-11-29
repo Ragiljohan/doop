@@ -2,7 +2,7 @@ import * as React from 'react'
 import { authClient } from '../lib/auth'
 import { navigate } from '../App'
 import { posthog } from '../lib/posthog'
-import { useMe } from '../lib/me'
+import { offersUpgrade, useMe } from '../lib/me'
 import { isDesktopShell } from '../lib/shell'
 import { isTheme, useTheme } from '../lib/theme'
 import { useT } from '../lib/i18n'
@@ -25,7 +25,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import { DesktopIcon, ExportIcon, GearIcon, LogOutIcon, ShieldIcon } from './ui/icons'
+import {
+  ChevronsUpDownIcon,
+  DesktopIcon,
+  ExportIcon,
+  GearIcon,
+  LogOutIcon,
+  MailIcon,
+  MegaphoneIcon,
+  RocketIcon,
+  ShieldIcon,
+} from './ui/icons'
+import { openUpgrade } from '../lib/upgrade'
+import { offersFeedback, openFeedback } from '../lib/feedback'
+import { PRIORITY_SUPPORT } from '../../shared/billing'
 import { DOWNLOAD_URL, SOURCE_URL, WEBSITE_URL } from '../lib/siteLinks'
 
 /** The account menu the signed-in shell repeats on every page: in the rail
@@ -33,11 +46,15 @@ import { DOWNLOAD_URL, SOURCE_URL, WEBSITE_URL } from '../lib/siteLinks'
 
 export function AccountMenu({
   face = false,
+  named = false,
   side,
   align,
 }: {
   /** the round presence face the editor's rail wears, instead of the ink square */
   face?: boolean
+  /** the rail's full-width row: face, name and a chevron, all one trigger, so
+   *  the name reads as the way into the menu rather than a caption */
+  named?: boolean
   side?: React.ComponentProps<typeof DropdownMenuContent>['side']
   align?: React.ComponentProps<typeof DropdownMenuContent>['align']
 } = {}) {
@@ -51,7 +68,27 @@ export function AccountMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {face ? (
+        {named ? (
+          <Pressable
+            /* the visible name is the label, so a voice command that says it
+               finds the row; "Account" stands in only until the session loads */
+            aria-label={name ? undefined : t('shell.account')}
+            focus="ring"
+            className="group flex items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+          >
+            <Avatar
+              name={name}
+              image={image}
+              color={colorFor(session?.user.id ?? name)}
+              size={28}
+              className="shadow-none"
+            />
+            <span className="min-w-0 flex-1 truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
+              {name}
+            </span>
+            <ChevronsUpDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
+          </Pressable>
+        ) : face ? (
           <IconButton
             aria-label={t('shell.account')}
             title={name}
@@ -95,18 +132,23 @@ export function AccountMenu({
           />
         </DropdownMenuLabel>
         {/* the plan is a workspace thing; this line says which side of it the
-            account is on — a member of a live paid workspace is on Team */}
+            account is on — a member of a live paid workspace is on Pro */}
         <div className="mx-2.5 mb-2 flex items-center gap-[7px] text-caption text-ink-soft">
           {me?.plan === 'team' ? (
             <>
-              <Badge tone="accent">team</Badge> {t('shell.teamPlan')}
+              <Badge tone="accent">pro</Badge> {t('plans.proPlan')}
             </>
           ) : (
             <>
-              <Badge>free</Badge> {t('shell.personalPlan')}
+              <Badge>free</Badge> {t('plans.freePlan')}
             </>
           )}
         </div>
+        {offersUpgrade(me) && (
+          <DropdownMenuItem onSelect={() => openUpgrade({ source: 'account-menu' })}>
+            <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/settings')}>
           <GearIcon size="rail" /> {t('shell.settings')}
@@ -114,6 +156,19 @@ export function AccountMenu({
         {me?.admin && (
           <DropdownMenuItem onSelect={() => navigate('/admin')}>
             <ShieldIcon size="rail" /> {t('shell.admin')}
+          </DropdownMenuItem>
+        )}
+        {me?.billing && me.plan === 'team' && PRIORITY_SUPPORT && (
+          <DropdownMenuItem asChild>
+            <a href={PRIORITY_SUPPORT}>
+              <MailIcon size="rail" /> {t('plans.prioritySupport')}
+            </a>
+          </DropdownMenuItem>
+        )}
+        {/* no Help & docs: this build ships no /docs */}
+        {offersFeedback(me) && (
+          <DropdownMenuItem onSelect={openFeedback}>
+            <MegaphoneIcon size="rail" /> {t('shell.sendFeedback')}
           </DropdownMenuItem>
         )}
         {SOURCE_URL && (

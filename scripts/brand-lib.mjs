@@ -103,7 +103,9 @@ export function specifierFor(fromFile) {
   let rel = path.relative(path.dirname(fromFile), path.join(ROOT, 'shared/brand.ts'))
   rel = rel.split(path.sep).join('/')
   if (!rel.startsWith('.')) rel = `./${rel}`
-  const inServer = fromFile.includes(`${path.sep}server${path.sep}`)
-  if (!inServer) rel = rel.replace(/\.ts$/, '')
+  /* Node runs server/, shared/ and workers/ as TypeScript itself, and its
+     resolver wants the extension; only the Vite-bundled client drops it. */
+  const bundled = fromFile.includes(`${path.sep}src${path.sep}`)
+  if (bundled) rel = rel.replace(/\.ts$/, '')
   return rel
 }
