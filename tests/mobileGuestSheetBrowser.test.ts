@@ -2,6 +2,7 @@ import { symlinkSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 import { Client, startServer, type Server } from './harness'
+import { brand } from '../shared/brand.ts'
 import { findBrowserPath } from '../server/screenshot'
 import { pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage } from './canvasPageFixture'
@@ -57,11 +58,17 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
   }, 60_000)
   afterAll(() => server?.stop())
 
-  it('serves the native handoff in the initial HTML even for a desktop-mode iPad', async () => {
+  it('serves the native handoff in the initial HTML even for a desktop-mode iPad, unless brand config turns the apps off', async () => {
     const response = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari/605.1.15' },
     })
-    expect(await response.text()).toContain(
+    const html = await response.text()
+    /* a white-label build points no one at the upstream iOS app */
+    if (!brand.showNativeApps) {
+      expect(html).not.toContain('apple-itunes-app')
+      return
+    }
+    expect(html).toContain(
       `app-argument=doop://canvas/${url.split('/').pop()}?server=${encodeURIComponent(server.base)}`,
     )
   })
