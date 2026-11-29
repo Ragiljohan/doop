@@ -1782,6 +1782,9 @@ false` drops every suggestion of the upstream desktop and iOS apps (the rail car
     `workflow_dispatch` alone, `desktop-release.yml`, `ios-release.yml` and `vscode-extension.yml` add
     their release tag. This fork ships the web app, so PRs and pushes to `main` run `ci.yml` (and the
     CLA check) only. An upstream sync puts the PR and `main` triggers back: take them out again.
+  - `release-please.yml` is off (`workflow_dispatch` only): the fork has no release tags, so each run
+    walked the whole history and failed, and nothing is deployed from a release. An upstream sync puts
+    its `push` trigger back: take it out again.
   - `.github/workflows/ci.yml` - gates `typecheck`, `lint` + `format:check` + `doc-lint`, `build`
     and `test` (four vitest shards) as parallel jobs on push to `main` and on PRs, cancelling
     superseded PR runs; a separate job lints the PR title with commitlint (PRs land on

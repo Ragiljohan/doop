@@ -37,8 +37,10 @@
 name: Release Please
 
 on:
-  push:
-    branches: [main]
+  # off in this fork: it has no release tags, so every run walked the whole
+  # history and failed, and nothing is deployed from a release anyway. Run it
+  # by hand from the Actions tab if versioned releases are wanted again.
+  workflow_dispatch:
 
 permissions:
   contents: write
