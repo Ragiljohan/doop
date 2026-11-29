@@ -1778,6 +1778,10 @@ false` drops every suggestion of the upstream desktop and iOS apps (the rail car
     build on `ubuntu-22.04` (the oldest image, for a low glibc floor), the macOS desktop, iOS and
     Android builds on `macos-15` / `macos-latest`. Re-map any `blacksmith-*` label a later sync
     brings in, or its jobs queue forever.
+  - App builds run only when asked for: `desktop.yml`, `ios.yml` and `android.yml` take
+    `workflow_dispatch` alone, `desktop-release.yml`, `ios-release.yml` and `vscode-extension.yml` add
+    their release tag. This fork ships the web app, so PRs and pushes to `main` run `ci.yml` (and the
+    CLA check) only. An upstream sync puts the PR and `main` triggers back: take them out again.
   - `.github/workflows/ci.yml` - gates `typecheck`, `lint` + `format:check` + `doc-lint`, `build`
     and `test` (four vitest shards) as parallel jobs on push to `main` and on PRs, cancelling
     superseded PR runs; a separate job lints the PR title with commitlint (PRs land on

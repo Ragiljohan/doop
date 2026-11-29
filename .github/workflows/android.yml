@@ -1,8 +1,7 @@
 name: Android
 
 on:
-  pull_request:
-    paths: ['android/**', 'ios/BlitzKit/**', '.github/workflows/android.yml']
+  # this fork ships the web app: the Android app builds only when asked for
   workflow_dispatch:
 
 concurrency:

@@ -18,15 +18,10 @@
 name: VS Code Extension
 
 on:
+  # this fork ships the web app: the extension builds only for a tag or when asked for
   push:
     tags: ['vscode-v*']
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/vscode-extension.yml'
-      - 'vscode-extension/**'
-      - 'shared/editorConnect.ts'
-      - 'scripts/build-vscode-extension.mjs'
 
 permissions:
   contents: read

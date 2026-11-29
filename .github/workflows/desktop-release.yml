@@ -37,13 +37,10 @@
 name: Desktop Release
 
 on:
+  # this fork ships the web app: the desktop installers build only for a tag or when asked for
   push:
     tags: ['desktop-v*']
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/desktop-release.yml'
-      - '.github/actions/setup-desktop/**'
 
 permissions:
   contents: write

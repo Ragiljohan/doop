@@ -1,11 +1,7 @@
 name: iOS
 
 on:
-  pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml']
-  push:
-    branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+  # this fork ships the web app: the iOS app builds only when asked for
   workflow_dispatch:
 
 permissions:
