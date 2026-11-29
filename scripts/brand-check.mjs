@@ -10,15 +10,18 @@ import { ROOT, isBrandModule, servedFiles } from './brand-lib.mjs'
  *
  * Allowed on purpose (wire protocol and storage keys, not a brand):
  *   data-doop-*, doop-instructions, doop-sync, doop-theme, doop-locale,
- *   doop-rail, doop-fonts, doop:, X-Doop-*, the role id "doop", DOOP_* env names.
+ *   doop-rail, doop-fonts, doop:, X-Doop-*, the agent API's Doop-Frame header,
+ *   the role id "doop", DOOP_* env names.
  * LICENSE, CHANGELOG, copyright lines and NOTICE are not served surfaces.
- * desktop/, ios/, chrome-extension/, claude-extension/, chatgpt-plugin/
- * and cursor-plugin/ are not rebranded.
+ * desktop/, ios/, chrome-extension/, claude-extension/, chatgpt-plugin/,
+ * cursor-plugin/, vscode-extension/ and the doop CLI (cli/, built into the
+ * gitignored public/cli) are not rebranded.
  */
 
 const PROTOCOL = [
   /data-doop-[\w-]*/,
   /x-doop-[\w-]*/i,
+  /Doop-Frame/,
   /doop-instructions/,
   /doop-sync/,
   /doop-theme/,

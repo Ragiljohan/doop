@@ -1,4 +1,4 @@
-import { brand } from './brand'
+import { brand } from './brand.ts'
 /**
  * Custom fonts: font files uploaded to a library (a workspace's, or a
  * person's own for their personal canvases) and used in frames by family

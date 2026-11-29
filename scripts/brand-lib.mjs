@@ -88,7 +88,9 @@ export function servedFiles() {
     .filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory())
     .flatMap((dir) => walk(dir))
   files.push(path.join(ROOT, 'index.html'), path.join(ROOT, 'vite.config.ts'))
-  return files.filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile())
+  /* public/cli is the build of cli/ (gitignored), which is not rebranded */
+  const cliBuild = path.join(ROOT, 'public', 'cli') + path.sep
+  return files.filter((file) => !file.startsWith(cliBuild) && statSync(file, { throwIfNoEntry: false })?.isFile())
 }
 
 export function isI18n(file) {
@@ -103,7 +105,9 @@ export function specifierFor(fromFile) {
   let rel = path.relative(path.dirname(fromFile), path.join(ROOT, 'shared/brand.ts'))
   rel = rel.split(path.sep).join('/')
   if (!rel.startsWith('.')) rel = `./${rel}`
-  const inServer = fromFile.includes(`${path.sep}server${path.sep}`)
-  if (!inServer) rel = rel.replace(/\.ts$/, '')
+  /* Node runs server/, shared/ and workers/ as TypeScript itself, and its
+     resolver wants the extension; only the Vite-bundled client drops it. */
+  const bundled = fromFile.includes(`${path.sep}src${path.sep}`)
+  if (bundled) rel = rel.replace(/\.ts$/, '')
   return rel
 }

@@ -12,7 +12,7 @@
  */
 
 import { decodeQuotes, usesFamily, type CustomFont } from './fonts.ts'
-import { brand } from './brand'
+import { brand } from './brand.ts'
 
 export const WEB_FONT_LINK_ATTR = 'data-doop-webfonts'
 

@@ -105,4 +105,26 @@ export const auth: Catalog['auth'] = {
   viewingAsAfter: '— somente leitura, expira em 15 minutos.',
   stopViewing: 'Parar de visualizar',
   leaving: 'Saindo…',
+
+  editorConnectTitle: 'Conectar o {editor} ao %%APP%%',
+  editorConnectBody:
+    'A extensão do %%APP%% no {editor} vai abrir seus canvases e deixar os agentes de lá desenharem neles, como {email}. Você pode desconectá-la quando quiser em Configurações → Conectar IA.',
+  editorConnectAllow: 'Conectar o {editor}',
+  editorConnectSentTitle: 'De volta ao seu editor.',
+  editorConnectSentBody: 'O {editor} conclui o acesso. Você pode fechar esta aba depois.',
+  editorConnectOpen: 'Abrir o {editor}',
+  editorConnectFailed: 'Não foi possível conectar o editor. Volte a ele e tente de novo.',
+  editorConnectBadLink:
+    'Este link está incompleto ou não veio de uma extensão do %%APP%%. Comece de novo pelo seu editor.',
+  cliConnectTitle: 'Conectar a CLI do %%APP%%',
+  cliConnectBody:
+    'A CLI do %%APP%% em {name} vai abrir seus canvases e desenhar neles, como {email}. Continue só se você acabou de rodar %%APP%% login lá. Você pode desconectá-la quando quiser em Configurações → Conectar IA.',
+  cliConnectAllow: 'Conectar a CLI',
+  cliConnectSentTitle: 'De volta ao seu terminal.',
+  cliConnectSentBody: 'A CLI conclui o acesso. Você pode fechar esta aba depois.',
+  cliConnectOpen: 'Concluir no terminal',
+  cliConnectCodeTitle: 'Cole este código no seu terminal',
+  cliConnectCodeBody: 'Ele funciona uma vez, por dois minutos, e só no terminal que o pediu.',
+  cliConnectFailed: 'Não foi possível conectar a CLI. Rode %%APP%% login de novo.',
+  cliConnectBadLink: 'Este link está incompleto ou não veio da CLI do doop. Rode %%APP%% login de novo.',
 }

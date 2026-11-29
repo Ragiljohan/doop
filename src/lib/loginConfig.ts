@@ -8,6 +8,7 @@ export interface LoginConfig extends LoginPolicy {
   displayName?: string
   google: boolean
   microsoft: boolean
+  github: boolean
   /** the browser "Sign in with Apple" (the iOS app's native one is appleNative, not shown here) */
   apple: boolean
   /** Cloudflare Turnstile's site key, set when the email forms need a token */
@@ -20,6 +21,7 @@ const UNCONFIGURED: LoginConfig = {
   enabled: false,
   google: false,
   microsoft: false,
+  github: false,
   apple: false,
   emailPasswordSignup: false,
   ssoAutoRedirect: false,

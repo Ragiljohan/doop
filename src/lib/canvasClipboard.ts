@@ -3,8 +3,10 @@ import { useStore } from './store'
 import { t } from './i18n'
 const TOKEN_KEY = `doop:clipboard-token`
 
-/** Replace the saved selection only after the system clipboard accepts the write. */
-export function writeCanvasClipboard(copy: () => boolean | void, data?: DataTransfer): boolean {
+/** Replace the saved selection only after the system clipboard accepts the write.
+ *  `onWritten` runs once the copy has landed (a cut removes the original
+ *  there), never when the clipboard refused it, so a failed cut loses nothing. */
+export function writeCanvasClipboard(copy: () => boolean | void, data?: DataTransfer, onWritten?: () => void): boolean {
   const token = `doop:clipboard:${nanoid()}`
   const failed = () => {
     useStore.getState().pushNotice(t('stage.copyClipboardFailed'))
@@ -12,6 +14,7 @@ export function writeCanvasClipboard(copy: () => boolean | void, data?: DataTran
   const commit = () => {
     if (copy() === false) return false
     localStorage.setItem(TOKEN_KEY, token)
+    onWritten?.()
     return true
   }
   try {

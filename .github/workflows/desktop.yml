@@ -9,17 +9,8 @@
 name: Desktop
 
 on:
+  # this fork ships the web app: the desktop app builds only when asked for
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'desktop/**'
-      - '.github/actions/setup-desktop/**'
-  pull_request:
-    paths:
-      - 'desktop/**'
-      - '.github/actions/setup-desktop/**'
-      - '.github/workflows/desktop.yml'
 
 jobs:
   build-macos:
