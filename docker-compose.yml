@@ -28,6 +28,12 @@ services:
       # Cloudflare Turnstile on sign-in / sign-up / password reset (set both or neither)
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    # Uploaded images and fonts live under /app/data/assets when no bucket is
+    # set (BUCKET, ACCESS_KEY_ID, ... in .env.example). Without this volume a
+    # redeploy starts a fresh container and every /a/<id> image is gone while
+    # the frames that use it are still in Postgres.
+    volumes:
+      - doop-data:/app/data
     depends_on:
       db:
         condition: service_healthy
@@ -52,3 +58,4 @@ services:
 
 volumes:
   doop-pg:
+  doop-data:

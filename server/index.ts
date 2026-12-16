@@ -38,6 +38,7 @@ import * as folders from './folders.ts'
 import { folderRouter } from './folderRoutes.ts'
 import { startStallWatchdog } from './stallWatchdog.ts'
 import { startMemoryLog } from './memoryLog.ts'
+import { storageNotice } from './storage.ts'
 import { beginOperation, endOperation, withinOperation } from './workBudget.ts'
 import { openTransaction, outsideOperation } from './journal.ts'
 import * as billing from './billing.ts'
@@ -788,6 +789,8 @@ attachRealtime(wss)
 server.listen({ port: PORT, host: HOST }, () => {
   const displayHost = HOST?.includes(':') ? `[${HOST}]` : (HOST ?? 'localhost')
   console.log(`⟡ ${brand.name} server     http://${displayHost}:${PORT}`)
+  const storageWarning = storageNotice()
+  if (storageWarning) console.warn(storageWarning)
   /* frame HTML is loaded per canvas; a canvas nobody has used for
      CANVAS_IDLE_MS gives it back, unless a room, agent or stream is on it.
      Started here, once the room state it asks about exists. */
