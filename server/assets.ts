@@ -8,6 +8,7 @@ import * as storage from './storage.ts'
 import type { FrameImage } from '../shared/imageDescriptions.ts'
 import { emitCanvasEvent } from './events.ts'
 import { FREE_UPLOAD_BYTES } from '../shared/billing.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /**
  * Uploaded assets (images, and the files of font libraries): bytes in object storage (server/storage.ts), one
@@ -21,7 +22,7 @@ import { FREE_UPLOAD_BYTES } from '../shared/billing.ts'
  */
 
 /** The default cap: imports, generated images and Free uploads. */
-export const MAX_ASSET_BYTES = FREE_UPLOAD_BYTES
+const MAX_ASSET_BYTES = FREE_UPLOAD_BYTES
 
 const MIME_EXT = {
   'image/png': 'png',
@@ -34,7 +35,8 @@ const MIME_EXT = {
 type AssetMime = keyof typeof MIME_EXT
 
 /** Raster images a vision model can read; svg is markup, so it is not described. */
-const DESCRIBABLE_MIMES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+export const DESCRIBABLE_IMAGE_MIMES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+const DESCRIBABLE_MIMES: ReadonlySet<string> = new Set(DESCRIBABLE_IMAGE_MIMES)
 
 export function isDescribableImage(mime: string): boolean {
   return DESCRIBABLE_MIMES.has(mime)
@@ -171,7 +173,7 @@ export function isStandaloneImage(html: string): boolean {
   const doc = parse(html)
   const root = doc.childNodes.filter(isElement).find((node) => node.tagName === 'html')
   const body = root?.childNodes.filter(isElement).find((node) => node.tagName === 'body')
-  if (!body?.attrs.some((attr) => attr.name === 'data-doop-canvas-element')) return false
+  if (!body?.attrs.some((attr) => attr.name === DOOP_ATTR.canvasElement)) return false
   const content = body.childNodes.filter(
     (node) => node.nodeName !== '#comment' && !(node.nodeName === '#text' && 'value' in node && !node.value.trim()),
   )
@@ -181,7 +183,7 @@ export function isStandaloneImage(html: string): boolean {
     !!image &&
     isElement(image) &&
     image.tagName === 'img' &&
-    image.attrs.some((attr) => attr.name === 'data-doop-drawing' && attr.value === 'image')
+    image.attrs.some((attr) => attr.name === DOOP_ATTR.drawing && attr.value === 'image')
   )
 }
 

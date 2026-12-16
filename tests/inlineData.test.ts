@@ -3,7 +3,10 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CustomFont } from '../shared/fonts'
 
+/* access reads from the server's memory: there is no database here */
+vi.mock('../server/accessReads.ts', () => import('./memoryAccess.ts'))
 vi.mock('../server/db/persist.ts', () => ({
+  readTasks: async () => ({ tasks: [], feedback: [] }),
   refreshAssetRefs: () => {},
   saveFrame: () => {},
   saveFrameNow: async () => {},
@@ -11,6 +14,8 @@ vi.mock('../server/db/persist.ts', () => ({
   saveTask: () => {},
   saveFeedback: () => {},
   saveComment: () => {},
+  readComments: async () => [],
+  hasOpenAgentComments: async () => false,
   saveActivity: () => {},
   saveDecision: () => {},
   saveProposal: () => {},
@@ -18,7 +23,7 @@ vi.mock('../server/db/persist.ts', () => ({
   saveComponent: () => {},
 }))
 
-/* the library itself is tested in fontLibrary.test.ts: here, what reaches it */
+/* the library itself is tested in fontLibrary.server.test.ts: here, what reaches it */
 const added: { scope: unknown; user: { id: string }; fileName: string; size: number }[] = []
 vi.mock('../server/fonts.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('../server/fonts.ts')>()

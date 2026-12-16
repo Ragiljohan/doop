@@ -1,11 +1,16 @@
+import { DEFAULT_FRAME_STATUSES } from '../shared/frameStatuses.ts'
+import { activityOf, saveActivity } from './support/activityLog.ts'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { FrameRunner } from '../server/propagation.ts'
 import type { Actor, Frame, ServerMessage } from '../shared/types'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+
+const APPROVED = DEFAULT_FRAME_STATUSES.find((s) => s.category === 'approved')!
 
 /* persistence is not under test: what the entry does with an operation is */
 vi.mock('../server/db/persist.ts', () => ({
   saveTask: () => {},
-  saveActivity: () => {},
+  saveActivity: (...args: Parameters<typeof saveActivity>) => saveActivity(...args),
   saveCanvas: () => {},
   refreshAssetRefs: () => {},
   saveFrame: () => {},
@@ -13,6 +18,7 @@ vi.mock('../server/db/persist.ts', () => ({
   saveFrameVersion: () => {},
   deleteFrame: () => {},
   frameWritePending: () => false,
+  componentWritePending: () => false,
   getFrameVersion: async () => undefined,
   saveToken: () => {},
   deleteToken: () => {},
@@ -20,6 +26,8 @@ vi.mock('../server/db/persist.ts', () => ({
   deleteComponent: () => {},
   saveFeedback: () => {},
   saveComment: () => {},
+  readComments: async () => [],
+  hasOpenAgentComments: async () => false,
   saveDecision: () => {},
   saveProposal: () => {},
 }))
@@ -38,7 +46,6 @@ const {
 const { newInlineData } = await import('../server/inlineData.ts')
 const { blankComponent } = await import('../server/components.ts')
 const { ComponentError, createComponentFromHtml, updateComponent } = await import('../server/componentActions.ts')
-const { COMPONENT_ATTR } = await import('../shared/components.ts')
 const { openTransaction, transaction } = await import('../server/journal.ts')
 const { runOperation, usage, WorkBudgetError } = await import('../server/workBudget.ts')
 const { withArgsCanvases } = await import('../server/toolLoads.ts')
@@ -63,7 +70,7 @@ beforeEach(() => {
   /* a test hears only the canvases it makes. An earlier test's canvas can still be talking:
      an agent's frame plays back as a reveal for seconds after it is made (actions.ts ticks
      every 80 ms), so on a slow run a tick lands inside a later test's window */
-  const earlier = new Set(store.allCanvases().map((canvas) => canvas.id))
+  const earlier = new Set([...store.canvases.values()].map((canvas) => canvas.id))
   actions.wire(
     (room, message) => void (earlier.has(room) || sent.push(message)),
     () => {},
@@ -156,7 +163,7 @@ describe('the canvas write entry, on its local host', () => {
     const approved = await runCanvasWrite(canvasId, {
       type: 'set-approval',
       frameId: id,
-      ready: true,
+      status: APPROVED,
       user: { id: 'u1', name: 'Ada' },
     })
     expect(approved?.approval).toMatchObject({ status: 'ready_for_dev', approvedBy: 'Ada' })
@@ -219,7 +226,13 @@ describe('the canvas write entry, on its local host', () => {
     for (const command of [
       { type: 'write-frame', frameId: frame.id, patch: { name: 'stale' }, actor: user, ifUpdatedAt: version },
       { type: 'delete-frame', frameId: frame.id, actor: user, ifUpdatedAt: version },
-      { type: 'set-approval', frameId: frame.id, ready: true, user: { id: 'u1', name: 'Ada' }, ifUpdatedAt: version },
+      {
+        type: 'set-approval',
+        frameId: frame.id,
+        status: APPROVED,
+        user: { id: 'u1', name: 'Ada' },
+        ifUpdatedAt: version,
+      },
     ] as const) {
       const refused = await runCanvasWrite(canvasId, command).catch((error: unknown) => error)
       expect(refused).toBeInstanceOf(FrameVersionConflict)
@@ -524,7 +537,7 @@ describe('streams through the canvas write entry', () => {
     const def = blankComponent({ name: 'Pill', by: 'Tester', props: [] })
     store.saveComponent(canvasId, def)
     const main = actions.createFrame(canvasId, { name: 'Pill main', html: '' }, user)!
-    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${COMPONENT_ATTR}="${def.id}">Old</div>`) }, user)
+    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${DOOP_ATTR.component}="${def.id}">Old</div>`) }, user)
     const refusedFrame = actions.createFrame(canvasId, { name: 'Too heavy' }, agent)!
     actions.appendFrameHtml(refusedFrame.id, doc(`<doop-use component="${def.id}"></doop-use>`), agent, {
       start: true,
@@ -553,7 +566,7 @@ describe('settling idle streams', () => {
     const def = blankComponent({ name, by: 'Tester', props: [] })
     store.saveComponent(canvasId, def)
     const main = actions.createFrame(canvasId, { name: `${name} main`, html: '' }, user)!
-    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${COMPONENT_ATTR}="${def.id}">Old</div>`) }, user)
+    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${DOOP_ATTR.component}="${def.id}">Old</div>`) }, user)
     const frame = actions.createFrame(canvasId, { name: `${name} page` }, agent)!
     actions.appendFrameHtml(frame.id, doc(`<doop-use component="${def.id}"></doop-use>`), agent, { start: true })
     updateComponent(canvasId, def.id, { html: `<div class="pill">Fresh</div>` }, user)
@@ -565,15 +578,19 @@ describe('settling idle streams', () => {
     const second = actions.createFrame(canvasId, { name: 'Second' }, agent)!
     for (const frame of [first, second])
       actions.appendFrameHtml(frame.id, '<!doctype html><html><head></head><body><p>half', agent, { start: true })
-    /* the chunk below must not share a millisecond with the streams' last activity */
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    const pass = settleIdleStreams(Date.now() + 60_000)
-    /* the first is settled by now (the local host writes when called); the pass awaits it */
-    expect(actions.isFrameMidStream(first.id)).toBe(false)
-    actions.appendFrameHtml(second.id, '<p>more</p>', agent)
-    await pass
-    expect(actions.isFrameMidStream(second.id)).toBe(true)
-    expect(store.getFrame(second.id)?.html).toContain('<p>more</p>')
+    /* the chunk below must not share a millisecond with the streams' last activity: move the clock on */
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5 })
+    try {
+      const pass = settleIdleStreams(Date.now() + 60_000)
+      /* the first is settled by now (the local host writes when called); the pass awaits it */
+      expect(actions.isFrameMidStream(first.id)).toBe(false)
+      actions.appendFrameHtml(second.id, '<p>more</p>', agent)
+      await pass
+      expect(actions.isFrameMidStream(second.id)).toBe(true)
+      expect(store.getFrame(second.id)?.html).toContain('<p>more</p>')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('retries a failing settle after 1 s and 5 s, then closes the stream, saying so', async () => {
@@ -911,7 +928,7 @@ describe('component definitions through the canvas write entry', () => {
 
   it('costs a request what calling the action did: no view is built unless asked', async () => {
     /* what a write parses, in an operation of its own, on a canvas of its own */
-    const parsed = async (write: () => Promise<unknown> | unknown) => {
+    const parsed = async (write: () => unknown) => {
       canvasId = store.createCanvas('cost', 'ada').id
       let bytes = 0
       await runOperation('cost', canvasId, async () => {
@@ -1216,7 +1233,7 @@ describe('the background queue through the canvas write entry', () => {
     expect(kept).toHaveLength(1)
     expect(updatedFrames()).not.toContain(kept[0]!.id)
     expect(updatedFrames()).toHaveLength(2)
-    const line = actions.getActivity(canvasId).find((item) => item.message.startsWith('detached'))
+    const line = activityOf(canvasId).find((item) => item.message.startsWith('detached'))
     expect(line?.message).toContain('detached 2 instances')
   })
 

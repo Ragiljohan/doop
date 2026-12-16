@@ -105,7 +105,7 @@ export function PropertyRow({ label, children }: { label: string; children: Reac
  *  the field shows the name in place of the value, and a click detaches it. */
 export interface FieldToken {
   name: string
-  /** the resolved colour, for a swatch */
+  /** the resolved color, for a swatch */
   swatch?: string
   onDetach: () => void
 }
@@ -506,7 +506,7 @@ export function SelectField<T extends string>({
 }
 
 /** Swatch + hex. Typing a hex or picking from the swatch commits; clearing
- *  the text removes the colour. */
+ *  the text removes the color. */
 export function ColorField({
   value,
   label,
@@ -516,18 +516,21 @@ export function ColorField({
   className,
   trailing,
   token,
+  onPickerPreview,
   onCommit,
 }: {
   value: string | null
   label?: string
   mixed?: boolean
   commitPickerOnChange?: boolean
-  /** shown for a null value in place of "none" (a mixed colour) */
+  /** shown for a null value in place of "none" (a mixed color) */
   placeholder?: string
   className?: string
   /** a control after the hex: the token menu */
   trailing?: ReactNode
   token?: FieldToken
+  /** live picker color in commit-on-change mode, or null when the preview ends */
+  onPickerPreview?: (color: string | null) => void
   onCommit: (v: string | null) => void
 }) {
   const t = useT()
@@ -568,14 +571,27 @@ export function ColorField({
           <input
             key={commitPickerOnChange ? shown : undefined}
             type="color"
-            aria-label={label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColour')}
+            aria-label={label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColor')}
             className="absolute -inset-1 cursor-pointer opacity-0"
             defaultValue={commitPickerOnChange ? (value ?? '#ffffff') : undefined}
             value={commitPickerOnChange ? undefined : (value ?? '#ffffff')}
+            onInput={onPickerPreview && ((e) => onPickerPreview(e.currentTarget.value))}
+            onBlur={
+              onPickerPreview &&
+              ((e) => {
+                // The native picker can fire change after the input has blurred.
+                if (e.currentTarget.value === (value ?? '#ffffff')) onPickerPreview(null)
+              })
+            }
             onChange={commitPickerOnChange ? undefined : (e) => onCommit(e.currentTarget.value)}
             ref={(el) => {
               // A native change commits one pick after its stream of input events.
-              if (el && commitPickerOnChange) el.onchange = () => onCommit(el.value)
+              if (el && commitPickerOnChange) {
+                el.onchange = () => {
+                  onCommit(el.value)
+                  onPickerPreview?.(null)
+                }
+              }
             }}
           />
         )}

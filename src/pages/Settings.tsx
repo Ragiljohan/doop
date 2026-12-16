@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { navigate } from '../App'
+import { navigate } from '../lib/navigate'
 import { useT, type PlainMessageKey } from '../lib/i18n'
 import { ModelAccountPanel } from '../components/ModelAccount'
 import { ImageModelCard } from '../components/ImageModelCard'
@@ -10,12 +10,13 @@ import { PlanSettings } from '../components/PlanSettings'
 import { AppearanceSettings } from '../components/AppearanceSettings'
 import { GeneralSettings } from '../components/GeneralSettings'
 import { AgentKeys } from '../components/AgentKeys'
+import { ConnectedAgents } from '../components/ConnectedAgents'
 import { Webhooks } from '../components/Webhooks'
 import { FontLibrary } from '../components/FontLibrary'
 import { CustomAgents } from '../components/CustomAgents'
 import { Skills } from '../components/Skills'
 import { AccountMenu } from '../components/DashShell'
-import { railLayout } from '../components/AppRail'
+import { RailFooter, railLayout } from '../components/AppRail'
 import {
   BellIcon,
   ChevronLeftIcon,
@@ -64,7 +65,7 @@ function isPane(value: string | null): value is Pane {
 /** ?pane= deep-links a section — the connect modal sends people to ?pane=keys. */
 function initialPane(): Pane {
   const pane = new URLSearchParams(location.search).get('pane')
-  return isPane(pane) ? pane : 'agent'
+  return isPane(pane) ? pane : 'general'
 }
 
 /**
@@ -179,9 +180,7 @@ export function Settings() {
             {t('settings.fontsTitle')}
           </DashNavItem>
         </nav>
-        <div className="mt-auto flex items-center gap-2.5 px-1 pt-4">
-          <AccountMenu face side="top" align="start" />
-        </div>
+        <RailFooter />
       </DashSidebar>
 
       <DashMain className="[background:var(--paper)]">
@@ -260,7 +259,10 @@ export function Settings() {
           ) : pane === 'fonts' ? (
             <FontLibrary />
           ) : pane === 'keys' ? (
-            <AgentKeys />
+            <>
+              <AgentKeys />
+              <ConnectedAgents />
+            </>
           ) : pane === 'webhooks' ? (
             <Webhooks />
           ) : pane === 'account' ? (

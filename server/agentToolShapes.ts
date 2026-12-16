@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { keyed } from '../shared/schemaFields.ts'
 import { AGENT_IDEA_CATEGORIES, AGENT_ISSUE_CATEGORIES, MAX_AGENT_FEEDBACK_CHARS } from '../shared/agentFeedback.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
 import { MAX_TOKEN_DESCRIPTION, TOKEN_TYPES } from '../shared/designTokens.ts'
@@ -9,6 +10,7 @@ import { MAX_GUIDELINE_CHARS, MAX_GUIDELINE_TITLE_CHARS } from './actions.ts'
 import { BACKGROUND_SLOTS, BACKGROUND_STYLES, BACKGROUND_TONES } from './backgrounds.ts'
 import { FIT_AXES, FIT_ON } from './frameFit.ts'
 import { IMAGE_ASPECTS, IMAGE_QUALITIES } from './imageGen.ts'
+import { DEFAULT_CAPTURE_DELAY_MS, MAX_CAPTURE_DELAY_MS } from './renderLimits.ts'
 import { brand } from '../shared/brand.ts'
 
 /**
@@ -19,6 +21,23 @@ import { brand } from '../shared/brand.ts'
  * Tool descriptions stay with each surface. The component tools keep their shapes beside their handlers
  * (componentTools.ts); tests/agentToolParity.test.ts holds both surfaces to these.
  */
+
+/** A tool's parameters by name: what MCP registers and the Doop Agent turns into an object schema. */
+export type ToolShape = Record<string, z.ZodType>
+
+/** MCP calls this get_frame_screenshot and also accepts scale. */
+export const FRAME_SCREENSHOT_SHAPE = {
+  frame_id: z.string(),
+  delay_ms: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CAPTURE_DELAY_MS)
+    .optional()
+    .describe(
+      `Milliseconds to wait after the frame and fonts load (default ${DEFAULT_CAPTURE_DELAY_MS}, 0 skips the wait). Try 1500 if a screenshot catches an animation mid-transition. Each capture starts the frame from scratch.`,
+    ),
+}
 
 const pageId = (description: string) => z.string().optional().describe(description)
 
@@ -39,6 +58,17 @@ export const TOOL_SHAPES = {
       .string()
       .describe('Genre + look, e.g. "saas landing page, dark minimal", "restaurant, retro", "finance, editorial"'),
     count: z.number().min(1).max(6).optional().describe('Exemplars to return, default 4'),
+  },
+  get_canvas: {
+    page_id: z.string().optional().describe("Only this page's frames (a page id from a previous get_canvas)"),
+    status: z
+      .string()
+      .optional()
+      .describe('Only frames in this status: a name from frameStatuses, or a category (draft, review, approved, done)'),
+    approval_status: z
+      .enum(['draft', 'ready_for_dev', 'needs_review'])
+      .optional()
+      .describe('Older filter: ready_for_dev is the approved and done categories. Prefer status'),
   },
   update_canvas: {
     name: z.string().trim().min(1).max(MAX_CANVAS_NAME).describe('The new canvas name'),
@@ -70,8 +100,7 @@ export const TOOL_SHAPES = {
           name: z.string().describe('CSS custom property name, e.g. "--color-primary"'),
           type: z.enum(TOKEN_TYPES),
           value: z.union([z.string(), z.number()]),
-          themes: z
-            .record(z.string(), z.union([z.string(), z.number()]))
+          themes: keyed(z.union([z.string(), z.number()]))
             .optional()
             .describe(
               'The value under a theme where it differs, e.g. { "dark": "#fff" }; a new theme name declares it',
@@ -90,8 +119,7 @@ export const TOOL_SHAPES = {
           new_name: z.string().optional(),
           type: z.enum(TOKEN_TYPES).optional(),
           value: z.union([z.string(), z.number()]).optional(),
-          themes: z
-            .record(z.string(), z.union([z.string(), z.number(), z.null()]))
+          themes: keyed(z.union([z.string(), z.number(), z.null()]))
             .optional()
             .describe("Theme values to set, merged in; null removes that theme's value"),
           description: z.string().max(MAX_TOKEN_DESCRIPTION).optional(),
@@ -170,6 +198,9 @@ export const TOOL_SHAPES = {
     name: z.string().trim().min(1).max(MAX_PAGE_NAME).describe('The page name shown in the Pages panel'),
   },
   get_prototype: {},
+  set_canvas_thumbnail: {
+    frame_id: z.string().nullable().describe('The frame to show, or null for the default'),
+  },
   set_prototype_start: {
     pageId: pageId("Page ID from get_canvas; defaults to the start frame's page"),
     frame_id: z.string().nullable().describe("The start frame, or null to clear the page's start"),
@@ -283,8 +314,14 @@ export const TOOL_SHAPES = {
   },
   set_frame_approval: {
     frame_id: z.string(),
-    status: z.enum(['ready_for_dev', 'draft']),
+    status: z
+      .string()
+      .min(1)
+      .max(60)
+      .describe(
+        'A status of the canvas, by name ("Ready for review", "Approved", "Implemented") or category (draft, review, approved, done)',
+      ),
   },
-} satisfies Record<string, z.ZodRawShape>
+} satisfies Record<string, ToolShape>
 
 export type SharedToolName = keyof typeof TOOL_SHAPES

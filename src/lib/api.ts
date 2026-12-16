@@ -1,11 +1,21 @@
 import { useStore } from './store'
 import { frameHtmlReady } from './pages'
+import { reportFailedResponse, reportNetworkFailure } from './apiFailures'
 import type { InstanceSettings, InstanceSettingsPatch } from '../../shared/instanceSettings'
 import { beginFrameSave } from './frameSaves'
 import { COMPOSES_HEADER } from '../../shared/frameCompose'
 import { frameSource } from './frameCompose'
 import type { StackWrite } from '../../shared/frameStack'
-import type { LocalAgentPreference, LocalAgentJob, LocalAgentResult } from '../../shared/localAgent'
+import type { FrameStatus } from '../../shared/frameStatuses'
+import type {
+  CliAgentId,
+  CliAgentPreference,
+  LocalAgentKind,
+  LocalAgentPreference,
+  LocalAgentJob,
+  LocalAgentResult,
+  LocalProvider,
+} from '../../shared/localAgent'
 import type { ImageDescriptionMode, ImageDescriptionPreference } from '../../shared/imageDescriptions'
 import type { AgentRunners, RunnerPick, RunnerProvider } from '../../shared/agentRunner'
 import type { CustomProviderConfig, CustomProviderKind } from '../../shared/customProvider'
@@ -13,6 +23,16 @@ import type { NotificationPrefs, NotificationSettings } from '../../shared/notif
 import type { WebhookDeliveryResult, WebhookEventType, WebhookInfo } from '../../shared/webhooks'
 import type { AgentFeedbackKind, AgentFeedbackReport } from '../../shared/agentFeedback'
 import type { ProductFeedbackInput } from '../../shared/productFeedback'
+import type {
+  ApprovalPolicy,
+  FolderAccess,
+  FolderDetail,
+  FolderRole,
+  FolderSummary,
+  PersonalCanvasPolicy,
+  PrincipalType,
+  UserGroup,
+} from '../../shared/folders'
 import type {
   ActivityItem,
   ClientCanvas,
@@ -35,7 +55,7 @@ import type {
 } from '../../shared/types'
 import type { Automation, AutomationRun, AutomationTrigger, Schedule, Step } from '../../shared/automations'
 import type { BillingInterval, Plan } from '../../shared/billing'
-import type { LinkAccess } from '../../shared/canvasRole'
+import type { CanvasRole, LinkAccess } from '../../shared/canvasRole'
 import type { CommentAnchorInput } from '../../shared/comments'
 import type {
   ComponentCode,
@@ -169,6 +189,8 @@ export interface CanvasMember {
   /** the profile photo's URL when the person uploaded one */
   image?: string
   owner: boolean
+  /** what an invited member may do; unset for the owner */
+  role?: CanvasRole
 }
 
 /** A write-only design-sync key: apps embed its secret in the doop-sync
@@ -192,6 +214,15 @@ export interface AgentKeyInfo {
   start: string
   createdAt: number
   lastUsedAt: number | null
+}
+
+/** An MCP client this person authorized over OAuth (Claude Code, Cursor…)
+ *  that still holds a live token. */
+export interface McpConnectionInfo {
+  clientId: string
+  name: string
+  connectedAt: number
+  lastUsedAt: number
 }
 
 /** The flow map of a canvas's synced app(s): link hotspots between frames
@@ -258,7 +289,7 @@ export interface GithubImportResult {
   handedOver?: number
 }
 
-export interface DiscoveredPage {
+interface DiscoveredPage {
   url: string
   title: string
 }
@@ -269,6 +300,9 @@ export interface DiscoveredSite {
   truncated: boolean
 }
 
+/** A CLI agent as the account has it set, and whether a desktop that can run it is polling. */
+export type CliAgentStatus = CliAgentPreference & { online: boolean }
+
 /** The Doop Agent's free-task meter for the signed-in user. */
 export interface Allowance {
   used: number
@@ -277,7 +311,7 @@ export interface Allowance {
   connected: boolean
   /** connected a model account the Doop Agent itself can run on */
   byoModel: boolean
-  byoKind?: ModelAccountKind | 'claude-local' | 'gemini-cloud'
+  byoKind?: ModelAccountKind | LocalProvider | 'gemini-cloud'
   byoEmail?: string
   /** a custom provider's name, when that is the default */
   byoName?: string
@@ -288,7 +322,7 @@ export interface Allowance {
 /** A built-in provider, or a custom one a person added (`custom:<id>`). */
 export type ModelAccountKind = BuiltinModelAccountKind | CustomProviderKind
 
-export type BuiltinModelAccountKind =
+type BuiltinModelAccountKind =
   | 'chatgpt'
   | 'openai-key'
   | 'anthropic-key'
@@ -297,6 +331,8 @@ export type BuiltinModelAccountKind =
   | 'deepseek-key'
   | 'kimi-key'
   | 'kimi-code'
+  | 'mistral-key'
+  | 'mistral-sub'
 
 /** An in-flight device sign-in: the user types `userCode` at `verificationUrl`
  *  and the server polls OpenAI until they approve. */
@@ -315,6 +351,9 @@ export interface AgentModelOption {
   vision?: boolean
   /** true on a curated entry the provider's live catalog confirmed */
   recommended?: boolean
+  /** the reasoning_effort wire values this model supports, when its catalog
+   *  entry lists them — the effort dial offers only these */
+  efforts?: string[]
 }
 
 /** The connected provider's live model list, or the curated menu when the
@@ -334,14 +373,16 @@ export interface ModelAccountStatus {
   plan?: string
   /** the model tier this account runs on right now */
   model?: string
-  /** the reasoning effort in effect; only the OpenAI kinds have one */
+  /** the reasoning effort in effect; the kinds that take one have one */
   effort?: string
   connectedAt: number
+  /** The subscription sign-in was refused; it runs nothing until reconnected. */
+  signedOut?: true
   /** a custom provider's description: never its key or header values */
   custom?: CustomProviderStatus
 }
 
-export interface CustomProviderStatus extends CustomProviderConfig {
+interface CustomProviderStatus extends CustomProviderConfig {
   headerNames: string[]
   hasKey: boolean
 }
@@ -360,6 +401,8 @@ export interface ModelAccounts {
   default?: RunnerProvider
   /** false when the server has switched the ChatGPT flow off */
   chatgptEnabled: boolean
+  /** false when the server has no MISTRAL_OAUTH_CLIENT_ID configured */
+  mistralSubEnabled: boolean
   /** the menu each provider's picker offers: curated for the built-in
    *  kinds, as listed for each connected custom provider */
   menus: Partial<Record<ModelAccountKind, AgentModelOption[]>>
@@ -372,6 +415,14 @@ export interface ImageModelStatus {
   id: string
   available: boolean
   selected: boolean
+  /** the custom provider that would draw it, when one does */
+  via?: string
+}
+
+export interface ImageModels {
+  models: ImageModelStatus[]
+  /** false when the server has switched custom providers off */
+  customProviders?: boolean
 }
 
 export interface WebsiteImportResult {
@@ -449,19 +500,52 @@ export function paywalledWorkspace(err: unknown): string | null {
   return typeof err.body.workspaceId === 'string' ? err.body.workspaceId : null
 }
 
+/** A new canvas made from an open one: in that canvas's workspace, or in the
+ *  account's own space when the workspace is not theirs to add to (a canvas
+ *  shared from a team they are not in), as a duplicate lands. A workspace
+ *  without a plan still answers with its paywall. */
+export async function createCanvasBeside(workspaceId: string | undefined): Promise<ClientCanvas> {
+  if (!workspaceId) return api.createCanvas('Untitled canvas')
+  try {
+    return await api.createCanvas('Untitled canvas', workspaceId)
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 404) throw err
+    return api.createCanvas('Untitled canvas')
+  }
+}
+
 export function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) return String(err.body.error ?? err.body.message ?? fallback)
   return fallback
 }
 
+export function noticeFailure(fallback: string): (err: unknown) => void {
+  return (err) => useStore.getState().pushNotice(errorMessage(err, fallback))
+}
+
 export async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await reportedFetch(url, {
     /* this client composes frames itself, so answers carry their source */
     headers: { 'Content-Type': 'application/json', [COMPOSES_HEADER]: '1' },
     ...init,
   })
   if (!res.ok) throw new ApiError(res.status, await res.text())
   return res.json()
+}
+
+/** `fetch` for the app's own API: a call the server failed (5xx) or that got no answer is
+ *  reported to analytics (src/lib/apiFailures.ts) on its way to the caller, who sees the
+ *  response or the rejection exactly as `fetch` gave it. */
+async function reportedFetch(url: string, init: RequestInit): Promise<Response> {
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (error) {
+    reportNetworkFailure(init.method, url, error)
+    throw error
+  }
+  if (!res.ok) reportFailedResponse(init.method, url, res)
+  return res
 }
 
 export const api = {
@@ -540,28 +624,54 @@ export const api = {
   localAgent: () => req<LocalAgentPreference>('/api/local-agent'),
   setLocalAgent: (preference: LocalAgentPreference) =>
     req<LocalAgentPreference>('/api/local-agent', { method: 'PUT', body: JSON.stringify(preference) }),
-  pollLocalAgent: (deviceId: string) =>
+  /** `agents`: what this desktop can run right now */
+  pollLocalAgent: (deviceId: string, agents: LocalAgentKind[]) =>
     req<{ job: LocalAgentJob | null; enabled: boolean }>('/api/local-agent/poll', {
       method: 'POST',
-      body: JSON.stringify({ deviceId }),
+      body: JSON.stringify({ deviceId, agents }),
     }),
+  cliAgents: () => req<Record<CliAgentId, CliAgentStatus>>('/api/local-agent/cli'),
+  /** Changes only what is given; the rest stays as the account has it. */
+  setCliAgent: (agent: CliAgentId, preference: { enabled?: boolean; model?: string; models?: string[] }) =>
+    req<CliAgentStatus>(`/api/local-agent/cli/${agent}`, { method: 'PUT', body: JSON.stringify(preference) }),
   finishLocalAgent: (id: string, deviceId: string, result: LocalAgentResult) =>
     req<{ ok: boolean }>(`/api/local-agent/finish/${id}`, {
       method: 'POST',
       body: JSON.stringify({ deviceId, ...result }),
     }),
   stopLocalAgent: () => req<{ ok: boolean }>('/api/local-agent/stop', { method: 'POST' }),
+  async workingCanvases(ids: string[]) {
+    const working: string[] = []
+    for (let i = 0; i < ids.length; i += 100) {
+      const batch = await req<string[]>('/api/desktop/working-canvases', {
+        method: 'POST',
+        body: JSON.stringify({ canvasIds: ids.slice(i, i + 100) }),
+      })
+      working.push(...batch)
+    }
+    return working
+  },
   listCanvases: () => req<CanvasMeta[]>('/api/canvases'),
   getCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}`),
   deleteCanvas: (id: string) => req(`/api/canvases/${id}`, { method: 'DELETE' }),
   homeActivity: () => req<HomeActivity[]>('/api/home/activity'),
-  createCanvas: (name: string, workspaceId?: string) =>
-    req<ClientCanvas>('/api/canvases', { method: 'POST', body: JSON.stringify({ name, workspaceId }) }),
+  canvasActivity: (canvasId: string) => req<ActivityItem[]>(`/api/canvases/${canvasId}/activity`),
+  /* a folder implies its workspace; neither is where the person's new canvases go */
+  createCanvas: (name: string, workspaceId?: string, folderId?: string) =>
+    req<ClientCanvas>('/api/canvases', { method: 'POST', body: JSON.stringify({ name, workspaceId, folderId }) }),
   /* file a canvas in a workspace, or back in its owner's personal space (null) */
   moveCanvas: (id: string, workspaceId: string | null) =>
     req(`/api/canvases/${id}/workspace`, { method: 'PUT', body: JSON.stringify({ workspaceId }) }),
+  /* file a workspace canvas in one of its folders, or on its top level (null) */
+  moveCanvasToFolder: (id: string, folderId: string | null) =>
+    req(`/api/canvases/${id}/folder`, { method: 'PUT', body: JSON.stringify({ folderId }) }),
   duplicateCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}/duplicate`, { method: 'POST' }),
   claimCanvas: (id: string) => req(`/api/canvases/${id}/claim`, { method: 'POST' }),
+  setCanvasThumbnail: (id: string, frameId: string | null) =>
+    req<{ thumbnailFrameId: string | null }>(`/api/canvases/${id}/thumbnail`, {
+      method: 'PUT',
+      body: JSON.stringify({ frameId }),
+    }),
   renameCanvas: (id: string, name: string) =>
     req('/api/canvases/' + id, { method: 'PATCH', body: JSON.stringify({ name, actor: actor() }) }),
   /* owner-only: what the share link grants people who aren't invited */
@@ -578,8 +688,10 @@ export const api = {
   copyCommunityCanvas: (id: string) => req<ClientCanvas>(`/api/community/${id}/copy`, { method: 'POST' }),
   /* collaborators: the owner plus invited members */
   listMembers: (canvasId: string) => req<CanvasMember[]>(`/api/canvases/${canvasId}/members`),
-  inviteMember: (canvasId: string, email: string) =>
-    req<CanvasMember>(`/api/canvases/${canvasId}/members`, { method: 'POST', body: JSON.stringify({ email }) }),
+  inviteMember: (canvasId: string, email: string, role: CanvasRole = 'edit') =>
+    req<CanvasMember>(`/api/canvases/${canvasId}/members`, { method: 'POST', body: JSON.stringify({ email, role }) }),
+  setMemberRole: (canvasId: string, userId: string, role: CanvasRole) =>
+    req(`/api/canvases/${canvasId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
   removeMember: (canvasId: string, userId: string) =>
     req(`/api/canvases/${canvasId}/members/${userId}`, { method: 'DELETE' }),
   /* design-sync keys for the embeddable snippet */
@@ -594,6 +706,9 @@ export const api = {
   createAgentKey: (name: string) =>
     req<AgentKeyInfo & { secret: string }>('/api/agent-keys', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAgentKey: (keyId: string) => req(`/api/agent-keys/${keyId}`, { method: 'DELETE' }),
+  listMcpConnections: () => req<McpConnectionInfo[]>('/api/mcp-connections'),
+  disconnectMcpClient: (clientId: string) =>
+    req(`/api/mcp-connections/${encodeURIComponent(clientId)}`, { method: 'DELETE' }),
   /* GitHub repos connected as import sources */
   listGithubConnections: (canvasId: string) => req<GithubConnectionInfo[]>(`/api/canvases/${canvasId}/github`),
   connectGithub: (canvasId: string, input: { repo: string; token?: string; pass?: string; branch?: string }) =>
@@ -654,7 +769,7 @@ export const api = {
     req(`/api/canvases/${canvasId}/proposals/${proposalId}`, { method: 'POST', body: JSON.stringify({ accept }) }),
   /* raw image bytes -> permanent /a/ URL (5 MB on Free, 100 MB on Pro; type sniffed server-side) */
   uploadAsset: async (canvasId: string, blob: Blob) => {
-    const res = await fetch(`/api/canvases/${canvasId}/assets`, {
+    const res = await reportedFetch(`/api/canvases/${canvasId}/assets`, {
       method: 'POST',
       headers: { 'Content-Type': blob.type || 'application/octet-stream' },
       body: blob,
@@ -715,7 +830,7 @@ export const api = {
         actor: actor(),
       }),
     }),
-  updateFrame: async (frameId: string, patch: Partial<Frame>, expectedUpdatedAt?: number) => {
+  updateFrame: async (frameId: string, patch: Partial<Frame>, expectedUpdatedAt?: number, after?: Promise<void>) => {
     /* HTML made from a frame whose page this browser has not read (or holds
        stale) would save a blank or old design over the real one */
     if (patch.html !== undefined && !frameHtmlReady(useStore.getState(), frameId))
@@ -725,6 +840,7 @@ export const api = {
        is stored as sent, with no server pass to take composed blocks out again */
     const sent = patch.html === undefined ? patch : { ...patch, html: frameSource(patch.html) }
     try {
+      if (after) await after
       return await req<Frame>('/api/frames/' + frameId, {
         method: 'PATCH',
         body: JSON.stringify({ ...sent, expectedUpdatedAt, actor: actor() }),
@@ -830,11 +946,14 @@ export const api = {
     req<Frame[]>(`/api/canvases/${canvasId}/stack`, { method: 'PUT', body: JSON.stringify({ frames }) }),
   deleteFrame: (frameId: string, expectedUpdatedAt?: number) =>
     req('/api/frames/' + frameId, { method: 'DELETE', body: JSON.stringify({ expectedUpdatedAt, actor: actor() }) }),
-  setFrameApproval: (frameId: string, status: 'ready_for_dev' | 'draft', expectedUpdatedAt: number) =>
+  /* a frame's status: one of its canvas's frame statuses (shared/frameStatuses.ts) */
+  setFrameStatus: (frameId: string, statusId: string, expectedUpdatedAt: number) =>
     req<Frame>(`/api/frames/${frameId}/approval`, {
       method: 'PUT',
-      body: JSON.stringify({ status, expectedUpdatedAt }),
+      body: JSON.stringify({ statusId, expectedUpdatedAt }),
     }),
+  canvasFrameStatuses: (canvasId: string) =>
+    req<{ statuses: FrameStatus[] }>(`/api/canvases/${canvasId}/frame-statuses`),
   /* design history: the states earlier edits replaced, newest first (no HTML) */
   frameVersions: (frameId: string) => req<FrameVersionInfo[]>(`/api/frames/${frameId}/versions`),
   frameVersion: (frameId: string, versionId: string) =>
@@ -892,6 +1011,14 @@ export const api = {
     req<ModelAccounts>('/api/model-account/kimi-key', { method: 'POST', body: JSON.stringify({ apiKey }) }),
   connectKimiCodeKey: (apiKey: string) =>
     req<ModelAccounts>('/api/model-account/kimi-code', { method: 'POST', body: JSON.stringify({ apiKey }) }),
+  connectMistralKey: (apiKey: string) =>
+    req<ModelAccounts>('/api/model-account/mistral-key', { method: 'POST', body: JSON.stringify({ apiKey }) }),
+  mistralSubAuthorize: () =>
+    req<{ url: string; state: string; catching: boolean }>('/api/model-account/mistral-sub/authorize', {
+      method: 'POST',
+    }),
+  connectMistralSub: (redirect: string) =>
+    req<ModelAccounts>('/api/model-account/mistral-sub', { method: 'POST', body: JSON.stringify({ redirect }) }),
   disconnectModelAccount: (kind: ModelAccountKind) =>
     req<ModelAccounts>(`/api/model-account/${encodeURIComponent(kind)}`, { method: 'DELETE' }),
   setAgentModel: (kind: ModelAccountKind, model: string) =>
@@ -927,9 +1054,9 @@ export const api = {
   /** one turn that must call a tool, on `model` */
   testCustomProvider: (input: CustomProviderInput & { model: string; kind?: CustomProviderKind }) =>
     req<{ ok: true; model: string }>('/api/custom-providers/test', { method: 'POST', body: JSON.stringify(input) }),
-  imageModels: () => req<{ models: ImageModelStatus[] }>('/api/image-model'),
+  imageModels: () => req<ImageModels>('/api/image-model'),
   setImageModel: (model: string) =>
-    req<{ models: ImageModelStatus[] }>('/api/image-model', { method: 'PUT', body: JSON.stringify({ model }) }),
+    req<ImageModels>('/api/image-model', { method: 'PUT', body: JSON.stringify({ model }) }),
   addCard: (
     canvasId: string,
     title: string,
@@ -1007,8 +1134,63 @@ export const api = {
     req<WorkspaceSummary>(`/api/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
   setLibraryPublish: (id: string, libraryPublish: LibraryPublishPolicy) =>
     req<WorkspaceSummary>(`/api/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ libraryPublish }) }),
+  /* the workspace's frame statuses; null goes back to the defaults */
+  setWorkspaceFrameStatuses: (id: string, statuses: readonly FrameStatus[] | null) =>
+    req<WorkspaceSummary>(`/api/workspaces/${id}/frame-statuses`, {
+      method: 'PUT',
+      body: JSON.stringify({ statuses }),
+    }),
   setLinkSharing: (id: string, linkSharing: LinkSharingPolicy) =>
     req<WorkspaceSummary>(`/api/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ linkSharing }) }),
+  setApprovals: (id: string, approvals: ApprovalPolicy) =>
+    req<WorkspaceSummary>(`/api/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ approvals }) }),
+  setPersonalCanvases: (id: string, personalCanvases: PersonalCanvasPolicy) =>
+    req<WorkspaceSummary>(`/api/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ personalCanvases }) }),
+  /* folders: where a workspace's canvases sit, and who sees them */
+  listFolders: (workspaceId: string) => req<{ folders: FolderSummary[] }>(`/api/workspaces/${workspaceId}/folders`),
+  createFolder: (workspaceId: string, name: string, parentId?: string) =>
+    req<FolderSummary>(`/api/workspaces/${workspaceId}/folders`, {
+      method: 'POST',
+      body: JSON.stringify({ name, parentId: parentId ?? null }),
+    }),
+  getFolder: (workspaceId: string, folderId: string) =>
+    req<FolderDetail>(`/api/workspaces/${workspaceId}/folders/${folderId}`),
+  updateFolder: (workspaceId: string, folderId: string, patch: { name?: string; access?: FolderAccess }) =>
+    req<FolderDetail>(`/api/workspaces/${workspaceId}/folders/${folderId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteFolder: (workspaceId: string, folderId: string) =>
+    req(`/api/workspaces/${workspaceId}/folders/${folderId}`, { method: 'DELETE' }),
+  /** share a top-level folder with a person or group at `role`; null stops sharing it with them */
+  setFolderGrant: (
+    workspaceId: string,
+    folderId: string,
+    principal: { principalType: PrincipalType; principalId: string },
+    role: FolderRole | null,
+  ) =>
+    req<FolderDetail>(`/api/workspaces/${workspaceId}/folders/${folderId}/grants`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...principal, role }),
+    }),
+  /* user groups: named sets of a workspace's members that folders are shared with */
+  listGroups: (workspaceId: string) => req<{ groups: UserGroup[] }>(`/api/workspaces/${workspaceId}/groups`),
+  createGroup: (workspaceId: string, name: string) =>
+    req<UserGroup>(`/api/workspaces/${workspaceId}/groups`, { method: 'POST', body: JSON.stringify({ name }) }),
+  renameGroup: (workspaceId: string, groupId: string, name: string) =>
+    req<UserGroup>(`/api/workspaces/${workspaceId}/groups/${groupId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  deleteGroup: (workspaceId: string, groupId: string) =>
+    req(`/api/workspaces/${workspaceId}/groups/${groupId}`, { method: 'DELETE' }),
+  addGroupMember: (workspaceId: string, groupId: string, userId: string) =>
+    req<UserGroup>(`/api/workspaces/${workspaceId}/groups/${groupId}/members/${userId}`, {
+      method: 'PUT',
+      body: '{}',
+    }),
+  removeGroupMember: (workspaceId: string, groupId: string, userId: string) =>
+    req<UserGroup>(`/api/workspaces/${workspaceId}/groups/${groupId}/members/${userId}`, { method: 'DELETE' }),
   setWorkspaceSeats: (id: string, seats: number) =>
     req<WorkspaceSummary>(`/api/workspaces/${id}/billing/seats`, { method: 'PUT', body: JSON.stringify({ seats }) }),
   deleteWorkspace: (id: string) => req(`/api/workspaces/${id}`, { method: 'DELETE' }),
@@ -1087,9 +1269,16 @@ export interface AdminInstanceSettings {
     github: boolean
     apple: boolean
   }
-  workspaces: { id: string; name: string; memberCount: number }[]
+  workspaces: AdminWorkspace[]
   /** has an admin signed in through SSO yet? (the auto-redirect guard) */
   ssoAdminSignedIn: boolean
+}
+
+/** A workspace as the admin pickers list it. */
+export interface AdminWorkspace {
+  id: string
+  name: string
+  memberCount: number
 }
 
 /** Instance-admin surface. Every route 404s for non-admins, so a failure here
@@ -1101,6 +1290,13 @@ export const adminApi = {
     req<AdminInstanceSettings>('/api/admin/instance-settings', { method: 'PATCH', body: JSON.stringify(patch) }),
   stats: () => req<AdminStats>('/api/admin/stats'),
   users: () => req<AdminUser[]>('/api/admin/users'),
+  workspaces: () => req<AdminWorkspace[]>('/api/admin/workspaces'),
+  /** runs the workspace's own addMember: access, canvas list and seats follow at once */
+  addWorkspaceMember: (workspaceId: string, userId: string, role: 'admin' | 'member') =>
+    req<{ ok: true }>(`/api/admin/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ userId, role }),
+    }),
   agentFeedback: (query: { kind?: AgentFeedbackKind; q?: string; before?: AdminAgentFeedback }) => {
     const params = new URLSearchParams()
     if (query.kind) params.set('kind', query.kind)

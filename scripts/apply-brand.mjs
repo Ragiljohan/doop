@@ -249,7 +249,7 @@ for (const file of servedFiles()) {
   textChanges.push(path.relative(ROOT, file))
 }
 if (textChanges.length > 0) {
-  execFileSync('bunx', ['prettier', '--write', ...textChanges], { cwd: ROOT, stdio: 'inherit' })
+  execFileSync('bunx', ['oxfmt', ...textChanges], { cwd: ROOT, stdio: 'inherit' })
 }
 const touched = [...assetChanges, ...(noticeChanged ? ['NOTICE'] : []), ...textChanges]
 if (touched.length === 0) console.log('apply-brand: already applied')

@@ -2,8 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { zodToJsonSchema } from 'zod-to-json-schema'
-import { TOOL_SHAPES } from '../server/agentToolShapes.ts'
+import { TOOL_SHAPES, type ToolShape } from '../server/agentToolShapes.ts'
 import { COMPONENT_TOOL_NAMES } from '../server/componentTools.ts'
 import { buildMcpServer } from '../server/mcp.ts'
 import { RESIDENT_TOOL_NAMES, RESIDENT_TOOLS } from '../server/resident.ts'
@@ -31,18 +30,32 @@ const BY_CONTEXT = [
   'get_feedback', // feedback, cards and comments arrive in the kickoff
   'get_comments',
   'list_canvases', // a resident run is scoped to its canvas
+  'list_folders',
   'create_canvas',
+  /* organising a workspace (folders, filing and deleting canvases) is the person's own agent's
+     work, asked for in their words; a resident lives on one canvas and is started by comments */
+  'create_folder',
+  'update_folder',
+  'delete_folder',
+  'move_canvas',
+  'delete_canvas',
   'get_profile',
   /* repo import cards queued for a person's own MCP agent; the resident runs
      its repo cards itself (runRepoCards), reading the repo the same way */
   'take_repo_cards',
   'read_repo_files',
   'finish_repo_card',
+  /* outbound webhooks are set up only when the person asks their own agent;
+     the resident is started by comments, the very text a hook must not be
+     talked into by (server/mcp/tools/webhooks.ts) */
+  'create_webhook',
+  'list_webhooks',
+  'test_webhook',
+  'delete_webhook',
 ]
 
 /** Real gaps: MCP agents can do these and resident agents cannot yet. */
 const MISSING = [
-  'get_canvas',
   'delete_frame',
   'list_frame_versions',
   'restore_frame_version',
@@ -76,6 +89,11 @@ const PARAM_DIFFERENCES: Record<string, { mcp?: string[]; resident?: string[] }>
   /* the resident keeps reference snapshots apart from its deliverables and reuses them across
      pipeline stages; an MCP import is always a source frame to compare against */
   import_webpage: { resident: ['as_reference'] },
+  /* a run works on its own canvas and names one only to read another (READS_ELSEWHERE in
+     server/resident.ts); MCP names its canvas on every call */
+  get_canvas: { resident: ['canvas_id'] },
+  get_tokens: { resident: ['canvas_id'] },
+  get_reference: { resident: ['canvas_id'] },
 }
 
 /** Parameters optional over MCP that a resident run must pass. */
@@ -161,7 +179,7 @@ it('keeps the parameter exceptions honest', async () => {
       expect(found?.resident, `${tool}.${name} is no longer resident only`).toContain(name)
   }
   for (const tool of RESIDENT_TOOLS)
-    for (const name of MCP_CALL_CONTEXT)
+    for (const name of MCP_CALL_CONTEXT.filter((name) => !PARAM_DIFFERENCES[tool.name]?.resident?.includes(name)))
       expect(paramNames(tool.input_schema), `${tool.name} takes ${name}`).not.toContain(name)
 })
 
@@ -192,7 +210,7 @@ it('defines each shared tool once, for both surfaces', async () => {
 })
 
 it('registers each shared shape over MCP as it is, around its call context', async () => {
-  const shapes: Record<string, z.ZodRawShape> = TOOL_SHAPES
+  const shapes: Record<string, ToolShape> = TOOL_SHAPES
   for (const tool of await mcpTools()) {
     const shape = shapes[tool.name]
     if (!shape) continue
@@ -200,9 +218,19 @@ it('registers each shared shape over MCP as it is, around its call context', asy
     const registered = Object.fromEntries(
       Object.entries(properties).filter(([name]) => !MCP_CALL_CONTEXT.includes(name)),
     )
-    const defined = zodToJsonSchema(z.object(shape), { strictUnions: true, pipeStrategy: 'input' }) as JsonSchema
+    const defined = z.toJSONSchema(z.object(shape), { target: 'draft-7', io: 'input' }) as JsonSchema
     expect(registered, tool.name).toEqual(defined.properties ?? {})
   }
+})
+
+it('sends an object of free keys without propertyNames, as it always was sent', async () => {
+  const schemas = [
+    ...(await mcpTools()).map((tool) => tool.inputSchema),
+    ...RESIDENT_TOOLS.map((tool) => tool.input_schema),
+  ]
+  const text = JSON.stringify(schemas)
+  expect(text).toContain('"additionalProperties":{"type":"string"}')
+  expect(text).not.toContain('propertyNames')
 })
 
 it('gives a parameter on both surfaces the same type, bounds and requiredness', async () => {
@@ -213,7 +241,11 @@ it('gives a parameter on both surfaces the same type, bounds and requiredness', 
     if (!theirs) continue
     const ours = tool.inputSchema as JsonSchema
     const mustPass = new Set([...(ours.required ?? []), ...(REQUIRED_BY_RESIDENT[tool.name] ?? [])])
-    for (const name of paramNames(theirs).filter((param) => paramNames(ours).includes(param))) {
+    /* MCP's call context is no shared parameter: a run's own canvas_id is listed in PARAM_DIFFERENCES */
+    const sharedParams = paramNames(theirs).filter(
+      (param) => paramNames(ours).includes(param) && !MCP_CALL_CONTEXT.includes(param),
+    )
+    for (const name of sharedParams) {
       const [mcp, run] = [ours.properties?.[name], theirs.properties?.[name]].map((field) =>
         JSON.stringify(structureOf(field)),
       )

@@ -83,7 +83,7 @@
             jsonResponse({ code: 'VERIFICATION_FAILED', message: 'Captcha verification failed' }, 403),
           )
         }
-        if (url.includes('/api/auth/sign-in/oauth2')) {
+        if (url.includes('/api/auth/sign-in/social')) {
           window.oauthStarts.push(JSON.parse(init.body))
           return Promise.resolve(
             jsonResponse({ url: location.pathname + location.search + '#idp', redirect: true }, 200),

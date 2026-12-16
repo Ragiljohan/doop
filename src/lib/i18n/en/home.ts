@@ -102,7 +102,8 @@ export const home = {
   draftsAria: 'Drafts per prompt: {count}',
   drafts: { one: '{count} draft', other: '{count} drafts' },
   draftsCaption: 'Drafts per prompt',
-  draftsDescription: { one: 'One take on the brief', other: '{count} takes, side by side, to pick from' },
+  singleDraftDescription: 'One take on the brief',
+  multipleDraftsDescription: '{count} takes, side by side, to pick from',
   draftsCustom: 'Custom',
   draftsCustomDescription: 'Any number',
   draftsFewer: 'Fewer drafts',
@@ -114,6 +115,7 @@ export const home = {
   /* agent allowance */
   meterGeminiCloud: '%%APP%% Agent on your Gemini cloud connection',
   meterClaudeLocal: '%%APP%% Agent on your local Claude CLI',
+  meterCliAgent: '%%APP%% Agent on your local {agent}',
   meterChatgpt: '%%APP%% Agent on your ChatGPT',
   meterProviderKey: '%%APP%% Agent on your {provider} key',
   meterCustomProvider: '%%APP%% Agent on {provider}',

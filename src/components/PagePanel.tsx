@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
+import { useLayoutEffect, type CSSProperties } from 'react'
 import { canvasPages } from '../../shared/pages'
 import { pageBackground } from '../../shared/pageBackground'
 import { useStore } from '../lib/store'
 import { setPageBackground } from '../lib/pageEdits'
+import { beginMutation } from '../lib/editorMutation'
 import { cn } from '../lib/utils'
 import { Panel, PanelClose, PanelHeader, type PanelSurface } from './ui/panel'
 import { ColorField } from './ui/property-field'
@@ -11,7 +12,7 @@ import { useT } from '@/lib/i18n'
 
 /** The page's own settings, in the properties slot while nothing is
  *  selected, as Figma's Design panel shows "Page" then: today the canvas
- *  colour behind the page's frames. */
+ *  color behind the page's frames. */
 export function PagePanel({
   surface = 'floating',
   className,
@@ -25,17 +26,20 @@ export function PagePanel({
   const canvas = useStore((s) => s.canvas)
   const activePageId = useStore((s) => s.activePageId)
   const setOpen = useStore((s) => s.setPagePanelOpen)
-  if (!canvas) return null
-  const pages = canvasPages(canvas)
-  const page = pages.find((p) => p.id === activePageId) ?? pages[0]!
+  const setPreview = useStore((s) => s.setPageBackgroundPreview)
+  const pages = canvas ? canvasPages(canvas) : []
+  const page = pages.find((p) => p.id === activePageId) ?? pages[0]
+  const background = pageBackground(page)
+  // A new saved color replaces the native input, so discard its preview too.
+  useLayoutEffect(() => () => setPreview(null), [canvas?.id, page?.id, background, setPreview])
+  if (!canvas || !page) return null
 
-  async function paint(color: string | null) {
-    if (!canvas) return
+  const paint = async (color: string | null) => {
+    const { current: isCurrent } = beginMutation(canvas.id)
     try {
       await setPageBackground(canvas, page.id, color)
     } catch {
-      if (useStore.getState().canvas?.id === canvas.id)
-        useStore.getState().pushNotice(t('inspector.pageBackgroundFailed'))
+      if (isCurrent()) useStore.getState().pushNotice(t('inspector.pageBackgroundFailed'))
     }
   }
 
@@ -65,7 +69,9 @@ export function PagePanel({
           <ColorField
             key={page.id}
             label={t('inspector.pageBackground')}
-            value={pageBackground(page)}
+            value={background}
+            commitPickerOnChange
+            onPickerPreview={(color) => setPreview(color ? { canvasId: canvas.id, pageId: page.id, color } : null)}
             onCommit={(color) => void paint(color)}
           />
         </div>

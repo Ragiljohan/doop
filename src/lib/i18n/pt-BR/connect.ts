@@ -5,6 +5,7 @@ export const connect: Catalog['connect'] = {
   blurbClaude: 'Adicione o %%APP%% ao Claude',
   blurbChatgpt: 'Conecte pelo navegador',
   blurbCodex: 'ChatGPT desktop e Codex CLI',
+  blurbVibe: 'Vibe CLI e Vibe Desktop',
   blurbCursor: 'Adicione o %%APP%% ao Cursor',
   otherClientName: 'Outro cliente MCP',
   headlessName: 'Agente headless ou servidor',
@@ -90,6 +91,14 @@ export const connect: Catalog['connect'] = {
   codexSignInBody:
     'Abra um novo chat no Codex. Se o %%APP%% pedir autenticação, entre pelas configurações de MCP dele. No Codex CLI, execute o comando abaixo e aprove a conexão no navegador.',
 
+  vibeLede: 'Adicione o %%APP%% pelo app desktop, entre e comece a desenhar com o Vibe.',
+  vibeAddTitle: 'Adicione o %%APP%% ao Vibe',
+  vibeAddBody:
+    'O %%APP%% Desktop configura o Vibe para você. Funciona com o Vibe CLI e o Vibe Desktop, que compartilham a mesma configuração.',
+  vibeSignInTitle: 'Entre pelo Vibe',
+  vibeSignInBody:
+    'Adicionar o servidor abre o navegador para você aprovar a conexão. Em uma sessão do Vibe, execute o comando abaixo se o %%APP%% pedir para entrar novamente.',
+
   cursorLede: 'Adicione o %%APP%% ao Cursor, entre e comecem a desenhar juntos.',
   cursorAddTitle: 'Adicione o %%APP%% ao Cursor',
   cursorAddBody: 'Abra o Cursor e revise a conexão com o servidor. Nenhum arquivo para baixar.',
@@ -135,5 +144,8 @@ export const connect: Catalog['connect'] = {
   codexSetupTitle: 'Abra o servidor %%APP%% correspondente',
   codexSetupBody:
     'Este link de configuração é de outro servidor %%APP%% ou está incompleto. Abra o Connect AI no app desktop desse servidor, ou use a configuração manual do Codex no navegador.',
+  vibeSetupTitle: 'Abra o servidor %%APP%% correspondente',
+  vibeSetupBody:
+    'Este link de configuração é de outro servidor %%APP%% ou está incompleto. Abra o Connect AI no app desktop desse servidor, ou use a configuração manual do Vibe no navegador.',
   backToDoop: 'Voltar ao %%APP%%',
 }

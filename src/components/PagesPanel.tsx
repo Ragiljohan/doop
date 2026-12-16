@@ -4,10 +4,14 @@ import { canvasPages } from '../../shared/pages'
 import type { CanvasPageInfo } from '../../shared/types'
 import { canEditOpenCanvas, useStore } from '../lib/store'
 import { savePages, duplicatePage, moveFramesToPage } from '../lib/pageEdits'
+import { beginMutation } from '../lib/editorMutation'
 import { copyPageLink } from '../lib/pageUrl'
 import { ApiError } from '../lib/api'
 import { Button } from './ui/button'
-import { PageIcon, PlusIcon } from './ui/icons'
+import { Input } from './ui/input'
+import { Pressable } from './ui/pressable'
+import { PageIcon, PlusIcon, SearchIcon } from './ui/icons'
+import { Tooltip } from './ui/tooltip'
 import { cn } from '../lib/utils'
 import {
   clampPagesPx,
@@ -25,10 +29,11 @@ import { useT } from '@/lib/i18n'
 /** The small grey sub-heading over a section of the Layers panel, shared with
  *  its "Layers" row: the two must read as one family (a browser test checks
  *  their typography). */
-export const sectionHeading = 'text-[11px] font-normal text-ink-faint'
-const sectionBtn = 'size-5 rounded-[5px] text-ink-faint hover:bg-paper-deep hover:text-ink'
+export const sectionHeading = 'text-caption font-normal text-ink-faint'
+const sectionBtn = 'size-5 rounded-tag text-ink-faint hover:bg-paper-deep hover:text-ink'
 
-export function PagesPanel({ canvasId }: { canvasId: string }) {
+/** `onFind` opens Find in the page list's and layer tree's place (`PageFind`). */
+export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () => void }) {
   const [pagesPct, setPagesPct] = usePagesPct(canvasId)
   const canvas = useStore((s) => s.canvas)
   const activePageId = useStore((s) => s.activePageId)
@@ -42,6 +47,7 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
      follows (the field unmounting, or being disabled while it saves) does
      not settle it a second time */
   const renameSettled = useRef(false)
+  const renameInput = useRef<HTMLInputElement>(null)
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve())
   const [drag, setDrag] = useState<{ id: string; targetId: string | null; after: boolean } | null>(null)
   const didDrag = useRef(false)
@@ -56,12 +62,16 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
   const minPx = pagesMinPx(showMovePicker)
 
   async function moveSelection(pageId: string) {
-    if (!canvas || busy || !movableIds.length) return
+    const { canvas } = useStore.getState()
+    if (canvas?.id !== canvasId || busy) return
+    const movableIds = canvas.frames.filter((f) => selectedIds.includes(f.id) && !f.locked).map((f) => f.id)
+    if (!movableIds.length) return
+    const { current: isCurrent } = beginMutation(canvasId)
     setBusy(true)
     try {
       await moveFramesToPage(canvas, movableIds, pageId)
     } catch {
-      if (useStore.getState().canvas?.id === canvas.id) useStore.getState().pushNotice(t('panels.pagesMoveFailed'))
+      if (isCurrent()) useStore.getState().pushNotice(t('panels.pagesMoveFailed'))
     } finally {
       setBusy(false)
     }
@@ -72,18 +82,18 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
    *  drag must not race the reorder that drag drops. Resolves to whether the
    *  edit saved. */
   function save(edit: (pages: CanvasPageInfo[]) => CanvasPageInfo[] | null, selectId?: string) {
-    const canvasId = canvas?.id
+    const { current: isCurrent } = beginMutation(canvasId)
     const task = saveQueue.current.then(async () => {
       const current = useStore.getState().canvas
-      if (!current || current.id !== canvasId) return false
+      if (!current || !isCurrent()) return false
       const next = edit(canvasPages(current))
       if (!next) return false
       setBusy(true)
       try {
         await savePages(current, next, selectId)
-        return true
+        return isCurrent()
       } catch (error) {
-        if (useStore.getState().canvas?.id === canvasId) {
+        if (isCurrent()) {
           useStore
             .getState()
             .pushNotice(
@@ -171,15 +181,15 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
   }
 
   function duplicate(pageId: string) {
-    const canvasId = canvas?.id
+    const { current: isCurrent } = beginMutation(canvasId)
     const task = saveQueue.current.then(async () => {
       const current = useStore.getState().canvas
-      if (!current || current.id !== canvasId) return
+      if (!current || !isCurrent()) return
       setBusy(true)
       try {
         await duplicatePage(current, pageId)
       } catch (error) {
-        if (useStore.getState().canvas?.id !== canvasId) return
+        if (!isCurrent()) return
         useStore
           .getState()
           .pushNotice(
@@ -219,7 +229,7 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
             <div
               data-page-id={page.id}
               className={cn(
-                'group relative flex h-[27px] items-center gap-1 rounded-[7px] pr-2.5 text-[12px] text-ink-soft hover:bg-sub',
+                'group relative flex h-[27px] items-center gap-1 rounded-row pr-2.5 text-label text-ink-soft hover:bg-sub',
                 page.id === activePageId && 'bg-paper-deep text-ink hover:bg-paper-deep',
                 drag?.id === page.id && 'opacity-40',
               )}
@@ -245,13 +255,16 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
                     void commitRename(page)
                   }}
                 >
-                  <input
+                  <Input
+                    ref={renameInput}
+                    variant="bare"
+                    inputSize="auto"
                     autoFocus
                     aria-label={t('panels.pagesName')}
                     maxLength={100}
                     disabled={busy}
                     onFocus={(e) => e.target.select()}
-                    className="w-full rounded-[6px] bg-surface px-2 py-1 text-[12px] text-ink shadow-elevation-1-focus outline-none"
+                    className="rounded-row bg-surface px-2 py-1 text-label shadow-elevation-1-focus md:text-label"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     onBlur={() => void commitRename(page)}
@@ -263,8 +276,12 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
                   />
                 </form>
               ) : (
-                <button
-                  className={`min-w-0 flex-1 touch-none select-none truncate py-1.5 pl-0.5 text-left text-[12px] ${drag ? 'cursor-grabbing' : 'cursor-grab'} ${page.id === activePageId ? 'font-medium' : ''}`}
+                <Pressable
+                  className={cn(
+                    'min-w-0 flex-1 touch-none select-none truncate py-1.5 pl-0.5 text-label',
+                    drag ? 'cursor-grabbing' : 'cursor-grab',
+                    page.id === activePageId && 'font-medium',
+                  )}
                   aria-current={page.id === activePageId ? 'page' : undefined}
                   onPointerDown={(e) => {
                     didDrag.current = false
@@ -283,13 +300,16 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
                   }}
                 >
                   {page.name}
-                </button>
+                </Pressable>
               )}
             </div>
           </ContextMenuTrigger>
           <ContextMenuContent
             onCloseAutoFocus={(e) => {
-              if (renaming === page.id) e.preventDefault()
+              if (renaming !== page.id) return
+              /* the menu held focus when the field mounted, so autoFocus missed it */
+              e.preventDefault()
+              renameInput.current?.focus()
             }}
           >
             {!readOnly && (
@@ -335,7 +355,20 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
         <span data-slot="page-section-heading" className={sectionHeading}>
           {t('panels.pagesTitle')}
         </span>
-        {!readOnly && addPage}
+        <span className="flex gap-1">
+          <Tooltip label={t('panels.pagesFind')} side="bottom">
+            <Button
+              variant="bare"
+              size="icon-sm"
+              className={sectionBtn}
+              aria-label={t('panels.pagesFind')}
+              onClick={onFind}
+            >
+              <SearchIcon className="size-3.5" />
+            </Button>
+          </Tooltip>
+          {!readOnly && addPage}
+        </span>
       </div>
       <div className={cn('min-h-0 overflow-y-auto px-2 pb-1', pagesPct === null && 'max-h-[30vh]')}>{list}</div>
       {showMovePicker && (

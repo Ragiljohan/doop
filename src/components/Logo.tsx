@@ -18,7 +18,7 @@ const mask = {
   maskSize: 'contain',
 } as const
 
-/** The glyph on its own, tinted with `color` or the current text colour.
+/** The glyph on its own, tinted with `color` or the current text color.
  *  `size` is the box in px, or `fill` when a parent sets the box. */
 export function DoopMark({
   size = 13,

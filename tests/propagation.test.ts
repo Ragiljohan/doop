@@ -1,15 +1,17 @@
+import { activityOf, saveActivity } from './support/activityLog.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../server/db/persist.ts', () => ({
   saveCanvas: () => {},
   refreshAssetRefs: () => {},
   saveFrame: () => {},
-  saveActivity: () => {},
+  saveActivity: (...args: Parameters<typeof saveActivity>) => saveActivity(...args),
   saveFrameVersion: () => {},
   saveTask: () => {},
   saveComponent: () => {},
   deleteComponent: () => {},
   frameWritePending: () => false,
+  componentWritePending: () => false,
 }))
 
 /* what a write landing while a frame is being prepared looks like: the hook runs inside the prepare */
@@ -35,9 +37,10 @@ import { updateComponent } from '../server/componentActions.ts'
 import { withCanvasFaces } from '../server/canvasFaces.ts'
 import { composedHtml } from '../server/frameCompose.ts'
 import { referencesComponent } from '../server/components.ts'
-import { COMPONENT_ATTR, type ComponentDef } from '../shared/components.ts'
+import { type ComponentDef } from '../shared/components.ts'
 import type { Actor, Canvas } from '../shared/types.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 const actor = { name: 'Tester', kind: 'user', color: '#000', clientId: 'x' } as unknown as Actor
 
@@ -58,7 +61,7 @@ function library(pages: number) {
     buttonMain.id,
     {
       html: doc(
-        `<button class="btn" ${COMPONENT_ATTR}="${button.id}"><span data-doop-prop="label">Buy</span></button>`,
+        `<button class="btn" ${DOOP_ATTR.component}="${button.id}"><span data-doop-prop="label">Buy</span></button>`,
         '.btn { padding: 8px }',
       ),
     },
@@ -71,7 +74,7 @@ function library(pages: number) {
     cardMain.id,
     {
       html: doc(
-        `<div class="card" ${COMPONENT_ATTR}="${card.id}"><h2 data-doop-prop="title">Title</h2><doop-use component="Button" label="Inside"></doop-use></div>`,
+        `<div class="card" ${DOOP_ATTR.component}="${card.id}"><h2 data-doop-prop="title">Title</h2><doop-use component="Button" label="Inside"></doop-use></div>`,
         '.card { border: 1px solid }',
       ),
     },
@@ -287,7 +290,7 @@ describe('the propagation queue', () => {
     expect(perFrame.size).toBe(7)
     expect([...perFrame.values()].every((count) => count === 1)).toBe(true)
     expect(framed(frames[1]!.id)).toContain('btn e')
-    const lines = actions.getActivity(canvas.id).filter((item) => item.message.startsWith('updated “Button”'))
+    const lines = activityOf(canvas.id).filter((item) => item.message.startsWith('updated “Button”'))
     expect(lines).toHaveLength(1)
     expect(lines[0]!.message).toBe('updated “Button” in 7 frames')
   })

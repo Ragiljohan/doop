@@ -6,10 +6,8 @@ import { db } from '../db/index.ts'
 import { linearInstallations, linearOAuthStates } from '../db/schema.ts'
 import { LinearError, linearQuery } from './client.ts'
 import { brand } from '../../shared/brand.ts'
-
-export type Installation = typeof linearInstallations.$inferSelect
 export const publicOrigin = () => env.BETTER_AUTH_URL
-export const redirectUri = () => `${publicOrigin()}/api/integrations/linear/callback`
+const redirectUri = () => `${publicOrigin()}/api/integrations/linear/callback`
 export const agentEnabled = () => !!(env.LINEAR_CLIENT_ID && env.LINEAR_CLIENT_SECRET && env.LINEAR_WEBHOOK_SECRET)
 const hash = (value: string) => createHash('sha256').update(value).digest('base64url')
 
