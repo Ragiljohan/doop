@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
 import type { Actor } from '../shared/types'
-import { TOKEN_BLOCK_ATTR } from '../shared/designTokens'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /* Frame writes mirror into Postgres and broadcast; only the saved HTML and
    what the room is sent matter here. */
@@ -10,6 +10,8 @@ vi.mock('../server/db/persist.ts', () => ({
   saveTask: () => {},
   saveFeedback: () => {},
   saveComment: () => {},
+  readComments: async () => [],
+  hasOpenAgentComments: async () => false,
   saveActivity: () => {},
   saveDecision: () => {},
   saveProposal: () => {},
@@ -189,6 +191,28 @@ describe('design tokens on frame writes', () => {
     expect(store.getFrame(frame.id)!.html).toContain(':root{--spacing-8:32px}')
   })
 
+  it('where frames are lean, writes a frame only for a token that brings a font, alias included', () => {
+    stubEnv('DOOP_LEAN_FRAME_STORAGE', 'true')
+    const canvasId = setup()
+    const frame = actions.createFrame(
+      canvasId,
+      { name: 'Title', html: '<main style="font-family:var(--font-title);color:var(--row-hover)">Title</main>' },
+      human,
+    )!
+    sent.length = 0
+    actions.createTokens(canvasId, [{ name: '--row-hover', type: 'color', value: 'var(--color-ink)' }], human)
+    expect(sent.filter((msg) => msg.type === 'frame:updated')).toEqual([])
+    actions.createTokens(
+      canvasId,
+      [
+        { name: '--font-brand', type: 'fontFamily', value: 'Inter, sans-serif' },
+        { name: '--font-title', type: 'fontFamily', value: 'var(--font-brand)' },
+      ],
+      human,
+    )
+    expect(store.getFrame(frame.id)!.html).toContain(DOOP_ATTR.webfonts)
+  })
+
   it('writes the block into a streaming frame from its first chunk, without stacking it', () => {
     const canvasId = setup()
     const frame = actions.createFrame(canvasId, { name: 'Stream' }, agent)!
@@ -200,14 +224,14 @@ describe('design tokens on frame writes', () => {
     )
     /* what a mid-stream screenshot renders: the stored document, and what viewers are sent */
     const first = store.getFrame(frame.id)!.html
-    expect(first).toContain(`<head><style ${TOKEN_BLOCK_ATTR}>:root{--color-ink:#111}</style>`)
-    expect(sent.at(-1)?.html).toContain(TOKEN_BLOCK_ATTR)
+    expect(first).toContain(`<head><style ${DOOP_ATTR.tokens}>:root{--color-ink:#111}</style>`)
+    expect(sent.at(-1)?.html).toContain(DOOP_ATTR.tokens)
     actions.appendFrameHtml(frame.id, '<section style="padding:var(--spacing-4)">Hero</section>', agent)
     const second = store.getFrame(frame.id)!.html
-    expect(second.split(TOKEN_BLOCK_ATTR)).toHaveLength(2)
+    expect(second.split(DOOP_ATTR.tokens)).toHaveLength(2)
     expect(second).toContain('--spacing-4:16px')
     actions.appendFrameHtml(frame.id, '</body></html>', agent, { done: true })
-    expect(store.getFrame(frame.id)!.html.split(TOKEN_BLOCK_ATTR)).toHaveLength(2)
+    expect(store.getFrame(frame.id)!.html.split(DOOP_ATTR.tokens)).toHaveLength(2)
   })
 
   it('waits for a complete head or body tag before writing into a stream', () => {
@@ -218,7 +242,7 @@ describe('design tokens on frame writes', () => {
     expect(store.getFrame(frame.id)!.html).toBe('<!doctype html><ht')
     actions.appendFrameHtml(frame.id, 'ml><head></head><body style="color:var(--color-ink)">', agent)
     expect(store.getFrame(frame.id)!.html).toContain(
-      `<!doctype html><html><head><style ${TOKEN_BLOCK_ATTR}>:root{--color-ink:#111}</style></head>`,
+      `<!doctype html><html><head><style ${DOOP_ATTR.tokens}>:root{--color-ink:#111}</style></head>`,
     )
   })
 
@@ -230,14 +254,14 @@ describe('design tokens on frame writes', () => {
       start: true,
     })
     const first = store.getFrame(frame.id)!.html
-    expect(first.startsWith(`<style ${TOKEN_BLOCK_ATTR}>:root{--color-ink:#111}</style><style>h1`)).toBe(true)
-    expect(sent.at(-1)?.html).toContain(TOKEN_BLOCK_ATTR)
+    expect(first.startsWith(`<style ${DOOP_ATTR.tokens}>:root{--color-ink:#111}</style><style>h1`)).toBe(true)
+    expect(sent.at(-1)?.html).toContain(DOOP_ATTR.tokens)
     actions.appendFrameHtml(frame.id, '<p style="padding:var(--spacing-4)">Body</p>', agent)
     const second = store.getFrame(frame.id)!.html
-    expect(second.split(TOKEN_BLOCK_ATTR)).toHaveLength(2)
+    expect(second.split(DOOP_ATTR.tokens)).toHaveLength(2)
     expect(second).toContain('--spacing-4:16px')
     actions.appendFrameHtml(frame.id, '</section>', agent, { done: true })
-    expect(store.getFrame(frame.id)!.html.split(TOKEN_BLOCK_ATTR)).toHaveLength(2)
+    expect(store.getFrame(frame.id)!.html.split(DOOP_ATTR.tokens)).toHaveLength(2)
   })
 
   it('waits while a stream may still turn out to be a document', () => {
@@ -258,7 +282,7 @@ describe('design tokens on frame writes', () => {
       human,
     )
     const { html } = previewDocument(canvasId, def)
-    expect(html).toContain(TOKEN_BLOCK_ATTR)
+    expect(html).toContain(DOOP_ATTR.tokens)
     expect(html).toContain('--color-primary:var(--color-ink)')
   })
 
@@ -348,7 +372,7 @@ describe('design tokens on frame writes', () => {
     )!
     const results = actions.setTokens(canvasId, [{ name: '--spacing-4', delete: true }], human)!
     expect(results).toEqual([{ name: '--spacing-4', result: 'deleted' }])
-    expect(store.getFrame(frame.id)!.html).not.toContain(TOKEN_BLOCK_ATTR)
+    expect(store.getFrame(frame.id)!.html).not.toContain(DOOP_ATTR.tokens)
     expect(store.getFrame(frame.id)!.html).toContain('gap:var(--spacing-4)')
   })
 

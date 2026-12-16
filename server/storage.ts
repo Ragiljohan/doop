@@ -17,6 +17,16 @@ const DISK_DIR = path.join(process.cwd(), 'data', 'assets')
 
 export const storageMode: 'bucket' | 'disk' = BUCKET ? 'bucket' : 'disk'
 
+/** Where uploads go, for the startup log. Disk mode in production only
+ *  survives a redeploy when DISK_DIR is on a mounted volume. */
+export function storageNotice(): string | null {
+  if (storageMode === 'bucket') return null
+  const where = `uploaded assets are stored on local disk at ${DISK_DIR}`
+  return env.NODE_ENV === 'production'
+    ? `⚠ ${where}. Mount a persistent volume there or set BUCKET, or every redeploy loses them.`
+    : where
+}
+
 /* keys are `<nanoid>.<ext>`, optionally under the `thumb/` prefix (derived
    frame previews — a folder of their own so they can be purged or lifecycle-
    ruled without touching user uploads) or the `bg/` prefix (the curated

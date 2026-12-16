@@ -4,6 +4,7 @@ export const connect = {
   blurbClaude: 'Add %%APP%% to Claude',
   blurbChatgpt: 'Connect in your browser',
   blurbCodex: 'ChatGPT desktop and Codex CLI',
+  blurbVibe: 'Vibe CLI and Vibe Desktop',
   blurbCursor: 'Add %%APP%% to Cursor',
   otherClientName: 'Other MCP client',
   headlessName: 'Headless agent or server',
@@ -83,6 +84,14 @@ export const connect = {
   codexSignInBody:
     'Open a new Codex chat. If %%APP%% needs authentication, sign in from its MCP settings. For Codex CLI, run the command below and approve the connection in your browser.',
 
+  vibeLede: 'Add %%APP%% from the desktop app, sign in, and start designing with Vibe.',
+  vibeAddTitle: 'Add %%APP%% to Vibe',
+  vibeAddBody:
+    '%%APP%% Desktop configures Vibe for you. This works with the Vibe CLI and Vibe Desktop, which share one configuration.',
+  vibeSignInTitle: 'Sign in from Vibe',
+  vibeSignInBody:
+    'Adding the server opens your browser to approve the connection. In a Vibe session, run the command below if %%APP%% asks you to sign in again.',
+
   cursorLede: 'Add %%APP%% to Cursor, sign in, and start designing together.',
   cursorAddTitle: 'Add %%APP%% to Cursor',
   cursorAddBody: 'Open Cursor and review the server connection. No file download needed.',
@@ -126,5 +135,8 @@ export const connect = {
   codexSetupTitle: 'Open the matching %%APP%% server',
   codexSetupBody:
     'This setup link is for a different %%APP%% server or is incomplete. Open Connect AI in the desktop app for that server, or use the manual Codex setup in your browser.',
+  vibeSetupTitle: 'Open the matching %%APP%% server',
+  vibeSetupBody:
+    'This setup link is for a different %%APP%% server or is incomplete. Open Connect AI in the desktop app for that server, or use the manual Vibe setup in your browser.',
   backToDoop: 'Back to %%APP%%',
 } as const

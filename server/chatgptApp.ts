@@ -24,14 +24,14 @@ import { brand } from '../shared/brand.ts'
    bumped version is ADDED to RETIRED_PREVIEW_URIS, never replaced. */
 const PREVIEW_VERSION = 4
 export const FRAME_PREVIEW_URI = `ui://doop/frame-preview-${PREVIEW_VERSION}.html`
-export const RETIRED_PREVIEW_URIS: readonly string[] = [
+const RETIRED_PREVIEW_URIS: readonly string[] = [
   'ui://doop/frame-preview-1.html',
   'ui://doop/frame-preview-2.html',
   'ui://doop/frame-preview-3.html',
 ]
 const PREVIEW_MIME = 'text/html;profile=mcp-app'
 
-export type FramePreview = {
+type FramePreview = {
   id: string
   name: string
   width: number
@@ -162,7 +162,7 @@ function registerPreviewResource(server: McpServer, uri: string): void {
 
    The CSS reads the host's design tokens (`--color-background-primary` …)
    with fallbacks, so inside ChatGPT the card takes the thread's surface and
-   text colours instead of bringing its own. */
+   text colors instead of bringing its own. */
 export function framePreviewHtml(): string {
   return `<!doctype html>
 <html lang="en">

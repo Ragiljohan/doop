@@ -15,13 +15,13 @@ import { brand } from './brand.ts'
 export const MAX_CUSTOM_AGENTS = 20
 export const MAX_AGENT_NAME = 32
 export const MAX_AGENT_BLURB = 80
-export const MIN_AGENT_BRIEF = 20
+const MIN_AGENT_BRIEF = 20
 export const MAX_AGENT_BRIEF = 2000
 
 /** a lowercase word: a letter, then letters and digits */
 const HANDLE = /^[a-z][a-z0-9]{1,23}$/
 const COLOR = /^#[0-9a-f]{6}$/i
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/
 
 /** The swatches the editor offers; any #rrggbb is accepted. */
@@ -122,7 +122,7 @@ function briefOf(raw: unknown): Parsed<string> {
 function colorOf(raw: unknown): Parsed<string> {
   return typeof raw === 'string' && COLOR.test(raw)
     ? { ok: true, value: raw.toUpperCase() }
-    : { ok: false, error: 'pick a colour' }
+    : { ok: false, error: 'pick a color' }
 }
 
 /** Check a new agent against the built-in team; the caller checks it against

@@ -1,9 +1,11 @@
+import { nanoid } from 'nanoid'
 import { env } from './env.ts'
 import type { Frame } from '../shared/types.ts'
 import * as thumbs from './thumbs.ts'
 import { store } from './store.ts'
 import { stampRender } from './frameCompose.ts'
 import { renderStamp, stampCurrent, type RenderStamp } from './styleVersion.ts'
+import { rateLimiter } from './rateLimit.ts'
 
 /**
  * Everything behind GET /i/<frameId>.<ext> except HTTP: the in-process
@@ -34,8 +36,7 @@ const IMG_CACHE_MAX = 200
    cheap and never metered. The budget is per IP because its purpose is
    anonymous hotlink abuse — authenticated users bypass it (verified by the
    caller, and only checked when the budget is actually exhausted). */
-const renderHits = new Map<string, number[]>()
-const RENDERS_PER_MIN = env.PREVIEW_RENDERS_PER_MIN
+const renders = rateLimiter({ limit: env.PREVIEW_RENDERS_PER_MIN, windowMs: 60_000 })
 
 export interface ImageRequest {
   ext: 'png' | 'jpg'
@@ -59,8 +60,7 @@ export type ImageResult = { status: 'ok'; buf: Buffer } | { status: 'rate-limite
 export async function getImage(frame: Frame, req: ImageRequest): Promise<ImageResult> {
   const preview = req.preview && req.ext === 'jpg'
   const key = imageKey(frame.id, req.ext, req.scale, req.ext === 'jpg' ? req.quality : '', preview, req.layer)
-  const cached = imgCache.get(key)
-  let pending = cached && stampCurrent(frame, cached.stamp) && Date.now() - cached.at < IMG_CACHE_MS ? cached.buf : null
+  let pending = cachedImage(frame, key)
 
   /* previews first try the persisted thumbnail: survives redeploys, serves
      instantly even when stale (thumbs revalidates in the background), and
@@ -117,6 +117,23 @@ export function primeImage(frame: Frame, scale: number, png: Buffer, stamp: Rend
   remember(imageKey(frame.id, 'png', scale, '', false), Promise.resolve(png), stamp)
 }
 
+/** A timed capture belongs to just one chat card. A public request can only
+ *  retrieve the existing PNG, never start a delayed render. */
+export function cacheCapture(frame: Frame, png: Buffer, stamp: RenderStamp): string {
+  const id = nanoid()
+  remember(`capture:${frame.id}:${id}`, Promise.resolve(png), stamp)
+  return `${env.BETTER_AUTH_URL}/i/${frame.id}.png?capture=${id}`
+}
+
+export function cachedCapture(frame: Frame, id: string): Promise<Buffer> | undefined {
+  return cachedImage(frame, `capture:${frame.id}:${id}`)
+}
+
+function cachedImage(frame: Frame, key: string): Promise<Buffer> | undefined {
+  const cached = imgCache.get(key)
+  if (cached && stampCurrent(frame, cached.stamp) && Date.now() - cached.at < IMG_CACHE_MS) return cached.buf
+}
+
 function remember(key: string, pending: Promise<Buffer>, stamp: RenderStamp) {
   imgCache.set(key, { buf: pending, stamp, at: Date.now() })
   /* a failed render must not be served for IMG_CACHE_MS — drop it so the
@@ -131,12 +148,7 @@ function remember(key: string, pending: Promise<Buffer>, stamp: RenderStamp) {
 }
 
 async function consumeRenderBudget(ip: string, isAuthenticated: () => Promise<boolean>): Promise<boolean> {
-  const now = Date.now()
-  const hits = (renderHits.get(ip) ?? []).filter((t) => now - t < 60_000)
-  if (hits.length >= RENDERS_PER_MIN) return isAuthenticated()
-  hits.push(now)
-  renderHits.set(ip, hits)
-  return true
+  return renders.take(ip) || isAuthenticated()
 }
 
 /* lazy so dev never pays for puppeteer-core until the first render;

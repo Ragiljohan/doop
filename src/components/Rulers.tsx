@@ -7,6 +7,7 @@ import { isTypingTarget } from '../lib/keys'
 import { boundsOf, formatRulerValue, rulerTicks } from '../lib/rulers'
 import { snapFrame } from '../lib/snap'
 import { canEditOpenCanvas, useStore } from '../lib/store'
+import { useCamera } from '../lib/camera'
 import { useIsMobile } from '../hooks/use-mobile'
 import { cn } from '../lib/utils'
 import { useT } from '../lib/i18n'
@@ -82,7 +83,7 @@ function trackGuide(
 
   function place(ev: PointerEvent) {
     const box = stage.getBoundingClientRect()
-    const vp = useStore.getState().viewport
+    const vp = useCamera.getState().viewport
     const world = { x: (ev.clientX - box.left - vp.x) / vp.zoom, y: (ev.clientY - box.top - vp.y) / vp.zoom }
     let at = axis === 'v' ? world.x : world.y
     if (!ev.altKey) {
@@ -272,7 +273,7 @@ function paintRuler(canvas: HTMLCanvasElement, side: 'top' | 'left', view: Ruler
  *  from the selection's top-left or else the world origin. Dragging out of
  *  one creates a guide. Drawn on `<canvas>` straight from store
  *  subscriptions, so pan and zoom never re-render React. */
-export function Rulers({ stage }: { stage: RefObject<HTMLDivElement> }) {
+export function Rulers({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
   const top = useRef<HTMLCanvasElement>(null)
   const left = useRef<HTMLCanvasElement>(null)
   const drag = useGuideDrag((s) => s.drag)
@@ -288,8 +289,7 @@ export function Rulers({ stage }: { stage: RefObject<HTMLDivElement> }) {
       const leftEl = left.current
       if (!el || !topEl || !leftEl) return
       palette ??= readPalette(topEl)
-      const s = useStore.getState()
-      const vp = s.viewport
+      const vp = useCamera.getState().viewport
       const box = el.getBoundingClientRect()
       const selection = rulerSelection()
       const topBox = topEl.getBoundingClientRect()
@@ -328,13 +328,13 @@ export function Rulers({ stage }: { stage: RefObject<HTMLDivElement> }) {
     paint()
     const unsub = useStore.subscribe((s, prev) => {
       if (
-        s.viewport !== prev.viewport ||
         s.selectedIds !== prev.selectedIds ||
         s.canvas?.frames !== prev.canvas?.frames ||
         s.activePageId !== prev.activePageId
       )
         schedule()
     })
+    const unsubCamera = useCamera.subscribe(schedule)
     const resize = new ResizeObserver(schedule)
     if (stage.current) resize.observe(stage.current)
     const theme = new MutationObserver(repaint)
@@ -344,6 +344,7 @@ export function Rulers({ stage }: { stage: RefObject<HTMLDivElement> }) {
     void document.fonts?.ready.then(repaint)
     return () => {
       unsub()
+      unsubCamera()
       resize.disconnect()
       theme.disconnect()
       dpr.removeEventListener('change', schedule)
@@ -407,7 +408,7 @@ export function Rulers({ stage }: { stage: RefObject<HTMLDivElement> }) {
  *  layer: a hairline (counter-scaled through --zoom) inside a few screen px
  *  of grabbable band. Drag one to move it, back onto its ruler to remove it;
  *  click one and Delete removes it. */
-export const GuideLines = memo(function GuideLines({ stage }: { stage: RefObject<HTMLDivElement> }) {
+export const GuideLines = memo(function GuideLines({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
   /* select the inputs, not the filtered list: that is a fresh array each time */
   const canvas = useStore((s) => s.canvas)
   const activePageId = useStore((s) => s.activePageId)

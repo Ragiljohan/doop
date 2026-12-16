@@ -15,7 +15,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-me-please-not-for-production}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4400}
       SIGNUP_EMAIL_DOMAINS: ${SIGNUP_EMAIL_DOMAINS:-}
-      # interface language for anyone who has not picked one: en (default) | pt-BR
+      # interface language for anyone who has not picked one: en (default) | pt-BR | zh-CN | ru
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
       # optional — see .env.example for everything else (SMTP, ANTHROPIC_API_KEY, …)
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -28,10 +28,18 @@ services:
       # Cloudflare Turnstile on sign-in / sign-up / password reset (set both or neither)
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    # Uploaded images and fonts live under /app/data/assets when no bucket is
+    # set (BUCKET, ACCESS_KEY_ID, ... in .env.example). Without this volume a
+    # redeploy starts a fresh container and every /a/<id> image is gone while
+    # the frames that use it are still in Postgres.
+    volumes:
+      - doop-data:/app/data
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
+    # longer than the server's shutdown limit (SHUTDOWN_LIMIT_MS, 15 s), so it can write what it has waiting
+    stop_grace_period: 20s
 
   db:
     image: postgres:16-alpine
@@ -50,3 +58,4 @@ services:
 
 volumes:
   doop-pg:
+  doop-data:

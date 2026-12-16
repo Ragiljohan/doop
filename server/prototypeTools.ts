@@ -1,7 +1,14 @@
 import { env } from './env.ts'
 import * as actions from './actions.ts'
 import { canvasPages, framePageId } from '../shared/pages.ts'
-import { actionString, flowStartFrame, prototypeLinks, targetsFrame, triggerString } from '../shared/prototype.ts'
+import {
+  actionString,
+  flowStartFrame,
+  overlayValues,
+  prototypeLinks,
+  targetsFrame,
+  triggerString,
+} from '../shared/prototype.ts'
 import type { Actor, Canvas, CanvasPageInfo } from '../shared/types.ts'
 
 /**
@@ -11,8 +18,9 @@ import type { Actor, Canvas, CanvasPageInfo } from '../shared/types.ts'
  * cannot drift apart. Spec: .context/specs/prototyping.md.
  */
 
-export function prototypeUrl(canvasId: string): string {
-  return `${env.BETTER_AUTH_URL}/c/${canvasId}/proto`
+export function prototypeUrl(canvasId: string, pageId?: string): string {
+  const url = `${env.BETTER_AUTH_URL}/c/${canvasId}/proto`
+  return pageId === undefined ? url : `${url}?page=${encodeURIComponent(pageId)}`
 }
 
 /** Each page's flow start and every interaction, flagging targets that are not on the canvas. */
@@ -25,6 +33,7 @@ export function prototypeReport(canvas: Canvas) {
       return {
         id: page.id,
         name: page.name,
+        prototype_url: prototypeUrl(canvas.id, page.id),
         startFrameId: start?.id ?? null,
         startIsExplicit: !!page.startFrameId && page.startFrameId === start?.id,
       }
@@ -38,12 +47,14 @@ export function prototypeReport(canvas: Canvas) {
       ...(targetsFrame(link.interaction) ? { targetName: names.get(link.interaction.target) ?? null } : {}),
       transition: link.interaction.transition,
       duration: link.interaction.duration,
+      /* an overlay's settings that differ from the defaults, as its attributes say them */
+      ...(Object.keys(overlayValues(link.interaction)).length ? { overlay: overlayValues(link.interaction) } : {}),
       ...(link.problem ? { problem: link.problem } : {}),
     })),
   }
 }
 
-export type FlowStartResult = { ok: true; pages: CanvasPageInfo[] } | { ok: false; error: string }
+export type FlowStartResult = { ok: true; pages: CanvasPageInfo[]; pageId: string } | { ok: false; error: string }
 
 /**
  * Point a page's flow at a frame, or clear it with null. The page defaults to
@@ -66,5 +77,5 @@ export function setPrototypeStart(
     return { ok: false, error: 'the start frame must be on the same page' }
   const saved = actions.setFlowStart(canvas.id, page, frame?.id ?? null, actor)
   if (!saved) return { ok: false, error: `canvas ${canvas.id} not found` }
-  return { ok: true, pages: saved }
+  return { ok: true, pages: saved, pageId: page }
 }

@@ -10,6 +10,8 @@ import * as actions from './actions.ts'
 import { runImportWrite } from './canvasWrites.ts'
 import type { Frame } from '../shared/types.ts'
 import { MAX_FRAME_HTML_BYTES } from './limits.ts'
+import { placeInHead } from '../shared/htmlSlots.ts'
+import { rateLimiter } from './rateLimit.ts'
 
 /**
  * Design sync: a PostHog-style snippet (public/doop-sync.js) embedded in an
@@ -94,7 +96,7 @@ const SYNC_PAGE_META = 'doop-sync-page'
 /** Which key/page a synced frame belongs to: `<keyId>/<page>` or undefined.
  *  The marker carries the key's public id, never its secret — frame HTML is
  *  readable by everyone on the canvas. */
-export function syncFrameMarker(html: string): string | undefined {
+function syncFrameMarker(html: string): string | undefined {
   const encoded = html.match(
     new RegExp(`<meta\\s+name=["']${SYNC_PAGE_META}["']\\s+content=["']([^"']+)["']`, 'i'),
   )?.[1]
@@ -139,9 +141,7 @@ export function wrapSnapshotHtml(html: string, marker: string, baseUrl: string |
     `<meta name="${SYNC_PAGE_META}" content="${encodeURIComponent(marker)}">` +
     `<meta http-equiv="Content-Security-Policy" content="${SNAPSHOT_CSP}">` +
     (baseUrl ? `<base href="${escapeAttr(baseUrl)}">` : '')
-  const headMatch = out.match(/<head[^>]*>/i)
-  if (headMatch) out = out.replace(headMatch[0], (head) => head + inject)
-  else out = inject + out
+  out = placeInHead(out, inject)
   if (!/^\s*<!doctype/i.test(out)) out = '<!doctype html>\n' + out
   return out
 }
@@ -160,17 +160,8 @@ const PAGE_MIN_INTERVAL_MS = env.SYNC_PAGE_INTERVAL_MS
  *  updating can return later as an opt-in. */
 const FREEZE_AFTER_MS = env.SYNC_FREEZE_MS
 
-const ingestHits = new Map<string, number[]>()
+const ingests = rateLimiter({ limit: INGESTS_PER_MIN, windowMs: 60_000 })
 const pageLastWrite = new Map<string, number>()
-
-function takeIngestSlot(keyId: string): boolean {
-  const now = Date.now()
-  const hits = (ingestHits.get(keyId) ?? []).filter((t) => now - t < 60_000)
-  if (hits.length >= INGESTS_PER_MIN) return false
-  hits.push(now)
-  ingestHits.set(keyId, hits)
-  return true
-}
 
 /** The snippet runs on a foreign origin, so every response must carry CORS.
  *  `*` is safe here: the secret is in the path, no cookies are involved. */
@@ -294,7 +285,7 @@ export async function handleIngest(req: express.Request, res: express.Response) 
   const html = typeof req.body?.html === 'string' ? req.body.html : ''
   if (!page) return res.status(400).json({ error: 'page (a rooted path) is required' })
 
-  if (!takeIngestSlot(key.id)) {
+  if (!ingests.take(key.id)) {
     res.set('Retry-After', '60')
     return res.status(429).json({ error: 'sync rate limit — slow down' })
   }

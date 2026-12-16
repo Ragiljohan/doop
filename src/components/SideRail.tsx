@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { canEditOpenCanvas, useStore, type PanelTab } from '../lib/store'
 import { useOpenThreadCount } from '../lib/comments'
-import { navigate } from '../App'
+import { navigate } from '../lib/navigate'
 import { cn } from '@/lib/utils'
 import { Toolbar, ToolbarControl, ToolbarDot } from './ui/toolbar'
 import { BookOpenIcon, CommentIcon, GearIcon, HelpIcon, PulseIcon, SlidersIcon, SparkIcon } from './ui/icons'
@@ -121,7 +121,7 @@ export function SideRail({
  *  agent works or a message waits. Someone who cannot edit gets comments
  *  only: the agents, the activity feed and memory are the editors' tools. The desktop island stacks them; on phones
  *  they run along the top-right corner as their own island. */
-export function PanelTabButtons({
+function PanelTabButtons({
   onOpen,
   tooltipSide = 'left',
 }: {

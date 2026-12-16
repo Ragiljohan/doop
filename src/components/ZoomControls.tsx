@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
 import { useStore } from '../lib/store'
+import { useCamera } from '../lib/camera'
 import { isDrawingTool } from '../lib/tools'
 import { useIsMobile } from '../hooks/use-mobile'
 import { ALT_KEY, MOD_KEY } from '../lib/keys'
@@ -32,7 +33,7 @@ export function ZoomControls({
   onFit,
   onFitSelection,
 }: {
-  labelRef: RefObject<HTMLSpanElement>
+  labelRef: RefObject<HTMLSpanElement | null>
   /** ⌘. has hidden the chrome: display:none, so the label ref stays mounted */
   hidden: boolean
   onZoomIn: () => void
@@ -53,7 +54,7 @@ export function ZoomControls({
   /* the typed level, seeded with the current one each time the menu opens */
   const [draft, setDraft] = useState('')
   function onOpenChange(next: boolean) {
-    if (next) setDraft(`${Math.round(useStore.getState().viewport.zoom * 100)}%`)
+    if (next) setDraft(`${Math.round(useCamera.getState().viewport.zoom * 100)}%`)
     setOpen(next)
   }
   function applyDraft() {
@@ -84,7 +85,7 @@ export function ZoomControls({
         <DropdownMenuTrigger asChild>
           <ToolbarButton
             aria-label={t('canvas.zoomLevel')}
-            className="w-auto min-w-[48px] px-1.5 font-mono text-[12px] text-ink md:w-auto md:px-1.5"
+            className="w-auto min-w-[48px] px-1.5 font-mono text-label text-ink md:w-auto md:px-1.5"
           >
             <span ref={labelRef}>100%</span>
           </ToolbarButton>

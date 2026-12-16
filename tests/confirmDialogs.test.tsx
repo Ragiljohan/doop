@@ -21,11 +21,12 @@ const mocks = vi.hoisted(() => ({
   unban: vi.fn(),
 }))
 
-vi.mock('../src/App', () => ({ navigate: vi.fn() }))
+vi.mock('../src/lib/navigate', () => ({ navigate: vi.fn() }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 /* the rail pulls in auth, workspaces and modals — none of it is under test */
 vi.mock('../src/components/AppRail', () => ({
   AppRail: ({ children }: { children?: ReactNode }) => <aside>{children}</aside>,
+  RailFooter: () => null,
   railLayout: '',
 }))
 vi.mock('../src/lib/api', async (importOriginal) => {
@@ -88,6 +89,8 @@ const hook = (id: string, url: string): WebhookInfo => ({
   lastAt: null,
   lastError: null,
   failures: 0,
+  canvasId: null,
+  createdByAgent: null,
 })
 const user = (id: string, name: string, banned: boolean): AdminUser => ({
   id,

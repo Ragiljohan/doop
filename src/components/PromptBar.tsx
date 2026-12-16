@@ -6,18 +6,20 @@ import { uploadImageFrames } from '../lib/frameClipboard'
 import { arrivedDeliverable } from '../lib/composerFlight'
 import { isResidentLimit, meterText, useAllowance } from './TeamAllowance'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 import { Note } from './ui/note'
 import { Tooltip } from './ui/tooltip'
 import { DoopMark } from './Logo'
 import { ArrowUpIcon, AttachmentIcon, BookOpenIcon, FrameIcon, XIcon } from './ui/icons'
 import { ModelPicker } from './ModelPicker'
+import { navigate } from '../lib/navigate'
 import { useSkillMenu } from './SkillMenu'
 import { currentRunnerPick, useRunnerPick } from '../lib/runnerPick'
 import { resolveRunnerPick } from '../../shared/agentRunner'
 import { AGENT_ROLES, DEFAULT_ROLE_ID, mentionedRoles } from '../../shared/agents'
 import { LayerKindIcon } from './LayerKindIcon'
-import { buildLayerTree, findLayer, layerName } from '../lib/layers'
+import { findLayer, layerName, layerTreeOf } from '../lib/layers'
 import type { CardScope, CardTarget } from '../../shared/types'
 import { exceedsCardTargetLimit, MAX_CARD_TARGETS, scopeFromTargets } from '../../shared/cardScope'
 import type { LayerKind } from '../lib/layers'
@@ -209,11 +211,17 @@ interface Attachment {
 
 export function PromptBar({ canvasId }: { canvasId: string }) {
   const t = useT()
-  const frames = useStore((s) => s.canvas?.frames)
   const selectedIds = useStore((s) => s.selectedIds)
   const selectedElements = useStore((s) => s.selectedElements)
   const selectedId = useStore((s) => s.selectedId)
   const selectedElement = useStore((s) => s.selectedElement)
+  /* the scoped frame's name and HTML, never the frames list: a peer's drag step or an agent's chunk into
+     another frame makes a new list many times a second, and the layer name below costs a parse of the HTML */
+  const frameId = selectedElement?.frameId ?? selectedId
+  const frameName = useStore((s) => s.canvas?.frames.find((f) => f.id === frameId)?.name)
+  const frameHtml = useStore((s) =>
+    selectedElement ? s.canvas?.frames.find((f) => f.id === frameId)?.html : undefined,
+  )
   const focusAt = useStore((s) => s.composerFocusAt)
   const text = useStore((s) => s.composerDrafts[canvasId] ?? '')
   const setDraft = useStore((s) => s.setComposerDraft)
@@ -232,14 +240,13 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
      so a new selection brings the chip back. */
   const [dismissed, setDismissed] = useState<string | null>(null)
   const chip = useMemo<ScopeChip | null>(() => {
-    const frame = frames?.find((f) => f.id === (selectedElement?.frameId ?? selectedId))
-    if (!frame) return null
-    const targets: CardTarget[] = selectedIds.filter((id) => id !== frame.id).map((frameId) => ({ frameId }))
+    if (!frameId || frameName === undefined) return null
+    const targets: CardTarget[] = selectedIds.filter((id) => id !== frameId).map((id) => ({ frameId: id }))
     if (selectedElement) {
       for (const selector of pickedSelectors({ selectedElement, selectedElements })) {
-        targets.push({ frameId: frame.id, selector })
+        targets.push({ frameId, selector })
       }
-    } else targets.push({ frameId: frame.id })
+    } else targets.push({ frameId })
     const scope = scopeFromTargets(targets)!
     if (dismissed === JSON.stringify(scope)) return null
     if (scope.additionalTargets) {
@@ -248,14 +255,14 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
         : t('rail.frameCount', { count: targets.length })
       return { scope, label, kind: selectedElement ? 'box' : 'frame' }
     }
-    if (!selectedElement) return { scope, label: frame.name, kind: 'frame' }
-    const node = findLayer(buildLayerTree(frame.html), selectedElement.selector)
+    if (!selectedElement) return { scope, label: frameName, kind: 'frame' }
+    const node = findLayer(layerTreeOf({ id: frameId, html: frameHtml ?? '' }), selectedElement.selector)
     return {
       scope,
       label: node ? layerName(node) : (selectedElement.selector.split(' > ').at(-1) ?? ''),
       kind: node?.kind ?? 'box',
     }
-  }, [frames, selectedId, selectedIds, selectedElement, selectedElements, dismissed, t])
+  }, [frameId, frameName, frameHtml, selectedIds, selectedElement, selectedElements, dismissed, t])
   const [attachments, setAttachments] = useState<Attachment[]>([])
   /* attachment slips (too big, too many) — local and brief, unlike a failed
      send, which the store keeps until the draft changes */
@@ -393,7 +400,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           )}
         >
           <span
-            className="flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-[6px] pr-1 pl-2 text-[12px] text-ink-soft shadow-ring"
+            className="flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-row pr-1 pl-2 text-label text-ink-soft shadow-ring"
             title={
               chip.scope.additionalTargets
                 ? chip.label
@@ -427,11 +434,11 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {attachments.map((a) => (
-            <div key={a.preview} className="relative h-11 w-11 overflow-hidden rounded-[7px] bg-paper shadow-ring">
+            <div key={a.preview} className="relative h-11 w-11 overflow-hidden rounded-row bg-paper shadow-ring">
               <img src={a.preview} alt={a.file.name} className="block h-full w-full object-cover" />
               <Button
                 variant="bare"
-                className="absolute right-0.5 top-0.5 size-4 justify-center rounded-full bg-black/55 p-0 text-xs leading-none text-white hover:bg-black/70 hover:text-white"
+                className="absolute right-0.5 top-0.5 size-4 justify-center rounded-full bg-black/55 p-0 text-label leading-none text-white hover:bg-black/70 hover:text-white"
                 aria-label={t('panels.promptRemoveAttachment', { name: a.file.name })}
                 disabled={busy}
                 onClick={() => removeAttachment(a.preview)}
@@ -443,18 +450,20 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
         </div>
       )}
       <form
-        className="relative rounded-[10px]"
+        className="relative rounded-pill"
         onSubmit={(e) => {
           e.preventDefault()
           void submit(text)
         }}
       >
-        <input
+        <Input
           ref={fileRef}
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
           multiple
           hidden
+          className="hidden"
+          aria-label={t('panels.promptAttach')}
           onChange={(e) => {
             addFiles(e.target.files ?? [])
             e.target.value = '' // same file can be re-picked after removal
@@ -466,7 +475,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           variant="bare"
           rows={1}
           aria-label={t('panels.promptAria')}
-          className="block overflow-y-auto px-0.5 text-[12.5px] leading-[1.45] placeholder:text-ink-ghost md:text-[12.5px]"
+          className="block overflow-y-auto px-0.5 text-body placeholder:text-ink-ghost md:text-body"
           value={text}
           disabled={busy}
           placeholder={
@@ -490,7 +499,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           <Button
             variant="bare"
             size="icon-sm"
-            className="size-7 rounded-[7px] text-ink-faint hover:bg-paper-deep hover:text-ink"
+            className="size-7 rounded-row text-ink-faint hover:bg-paper-deep hover:text-ink"
             aria-label={t('panels.promptAttach')}
             title={t('panels.promptAttachTitle')}
             disabled={busy}
@@ -501,7 +510,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           <Button
             variant="bare"
             size="icon-sm"
-            className="size-7 rounded-[7px] text-ink-faint hover:bg-paper-deep hover:text-ink"
+            className="size-7 rounded-row text-ink-faint hover:bg-paper-deep hover:text-ink"
             aria-label={t('skills.menuLabel')}
             title={t('skills.menuButton')}
             disabled={busy}
@@ -537,14 +546,30 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           </Tooltip>
         </div>
       </form>
+      {/* the picked connection's sign-in lapsed: whatever is sent fails until it is reconnected */}
+      {picked?.runner.signedOut && (
+        <div className="flex items-center gap-2">
+          <Note tone="error" size="sm" className="min-w-0 text-caption">
+            {t('panels.promptSignedOut', { name: picked.runner.name })}
+          </Note>
+          <Button
+            size="inline"
+            variant="link"
+            className="ml-auto flex-none"
+            onClick={() => navigate('/settings?pane=agent')}
+          >
+            {t('panels.promptReconnect')}
+          </Button>
+        </div>
+      )}
       {(error || sent) && (
-        <div className="text-[11px] leading-[1.4]">
+        <div className="text-caption">
           {error ? (
-            <Note tone="error" size="sm" className="text-[11px]">
+            <Note tone="error" size="sm" className="text-caption">
               {error}
             </Note>
           ) : (
-            <Note size="sm" className="text-[11px] text-ink-soft">
+            <Note size="sm" className="text-caption text-ink-soft">
               <DoopMark size={11} /> {t('panels.promptSent')}
             </Note>
           )}

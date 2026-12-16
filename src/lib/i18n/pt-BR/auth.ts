@@ -127,4 +127,17 @@ export const auth: Catalog['auth'] = {
   cliConnectCodeBody: 'Ele funciona uma vez, por dois minutos, e só no terminal que o pediu.',
   cliConnectFailed: 'Não foi possível conectar a CLI. Rode %%APP%% login de novo.',
   cliConnectBadLink: 'Este link está incompleto ou não veio da CLI do doop. Rode %%APP%% login de novo.',
+  cliDeviceEnterBody: 'Digite o código que seu terminal mostra depois de %%APP%% login --device.',
+  cliDeviceCodeLabel: 'Código',
+  cliDeviceContinue: 'Continuar',
+  cliDeviceConfirmBody:
+    'A CLI do %%APP%% em {name} vai abrir seus canvases e desenhar neles, como {email}. Continue só se o seu próprio terminal mostra {code}. Você pode desconectá-la quando quiser em Configurações → Conectar IA.',
+  cliDeviceDeny: 'Cancelar acesso',
+  cliDeviceApprovedTitle: 'A CLI está conectada.',
+  cliDeviceApprovedBody: 'A CLI do %%APP%% em {name} conclui o acesso sozinha. Você pode fechar esta aba.',
+  cliDeviceDeniedTitle: 'Acesso cancelado.',
+  cliDeviceDeniedBody: 'A CLI não foi conectada. Você pode fechar esta aba.',
+  cliDeviceUnknown:
+    'Nenhum acesso está esperando por esse código. Confira com o seu terminal, ou rode %%APP%% login --device de novo.',
+  cliDeviceTooMany: 'Muitos códigos que não conferem. Espere alguns minutos e tente de novo.',
 }
